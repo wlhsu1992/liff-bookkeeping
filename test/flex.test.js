@@ -1,0 +1,75 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { load } = require('./helpers');
+
+const L = load('Logic.js', 'Flex.js');
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+// 找出訊息內所有 action
+function actions(msg) {
+  const out = [];
+  (function walk(n) {
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (n && typeof n === 'object') {
+      if (n.action) out.push(n.action);
+      Object.values(n).forEach(walk);
+    }
+  })(plain(msg));
+  return out;
+}
+
+test('flexRecordLauncher 開啟 LIFF', () => {
+  const m = plain(L.flexRecordLauncher('123-abc'));
+  assert.equal(m.type, 'flex');
+  assert.equal(m.altText, '記帳');
+  assert.deepEqual(actions(m), [{ type: 'uri', label: '開啟記帳表單', uri: 'https://liff.line.me/123-abc' }]);
+});
+
+const stats = {
+  month: '2026-12', total: 1245, balance: 8079,
+  categories: [{ name: '食', amount: 480, pct: 38.6 }, { name: '住', amount: 765, pct: 61.4 },
+    { name: '行', amount: 0, pct: 0 }, { name: '樂', amount: 0, pct: 0 }, { name: '其他', amount: 0, pct: 0 }],
+  unpaid: [{ name: 'Eva', amount: 0, count: 0 }, { name: '維0', amount: 1099, count: 2 }],
+};
+
+test('flexStats 內容', () => {
+  const m = plain(L.flexStats(stats));
+  assert.equal(m.altText, '📊 2026-12 統計');
+  const s = JSON.stringify(m);
+  for (const t of ['本月總花費', '$1,245', '38.6%', '61.4%', '0.0%', '未轉金額', '$1,099（2 筆）', '錢包餘額', '$8,079'])
+    assert.ok(s.includes(t), t);
+  assert.ok(!s.includes('未分類'));
+  const s2 = JSON.stringify(L.flexStats({ ...stats, categories: [...stats.categories, { name: '未分類', amount: 100, pct: 5.4 }] }));
+  assert.ok(s2.includes('未分類') && s2.includes('5.4%'));
+});
+
+test('flexSettleList 只有未轉 > 0 的人有按鈕', () => {
+  const m = plain(L.flexSettleList(stats.unpaid));
+  assert.equal(m.altText, '結帳');
+  const s = JSON.stringify(m);
+  assert.ok(s.includes('Eva 未轉 $0（0 筆）') && s.includes('維0 未轉 $1,099（2 筆）'));
+  assert.deepEqual(actions(m), [{ type: 'postback', label: '結清 維0', data: 'action=settle&name=' + encodeURIComponent('維0') }]);
+});
+
+test('flexSettleConfirm 明細最多 10 筆', () => {
+  const items = Array.from({ length: 12 }, (_, i) =>
+    L.rowFromValues([false, '支出', 'Eva', 10, '項目' + i, '食', '2026-12-14 19:12:00', ''], i + 2));
+  const m = plain(L.flexSettleConfirm('Eva', items, 120));
+  assert.equal(m.altText, '確認結清 Eva');
+  const s = JSON.stringify(m);
+  assert.ok(s.includes('2026/12/14 項目0 $10'));
+  assert.ok(s.includes('項目9') && !s.includes('項目10'));
+  assert.ok(s.includes('…等共 12 筆'));
+  assert.ok(s.includes('確定將 Eva 的 12 筆、共 $120 標記為已轉帳？'));
+  assert.deepEqual(actions(m), [
+    { type: 'postback', label: '確定', data: 'action=settleConfirm&name=Eva&count=12&total=120' },
+    { type: 'postback', label: '取消', data: 'action=cancel' },
+  ]);
+  assert.ok(!JSON.stringify(L.flexSettleConfirm('Eva', items.slice(0, 3), 30)).includes('…等共'));
+});
+
+test('parsePostback', () => {
+  assert.deepEqual(plain(L.parsePostback('action=settleConfirm&name=%E7%B6%AD0&count=2&total=1099')),
+    { action: 'settleConfirm', name: '維0', count: 2, total: 1099 });
+  assert.deepEqual(plain(L.parsePostback('action=cancel')), { action: 'cancel' });
+});
