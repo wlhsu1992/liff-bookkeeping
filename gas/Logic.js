@@ -121,9 +121,46 @@ function formatRecordText(record, balance) {
     '（' + record.payer + ' 先付）' + record.date.replace(/-/g, '/') + '｜錢包餘額 ' + formatMoney(balance);
 }
 
+// ===== 統計 =====
+
+function validRows_(rows) {
+  return rows.filter(function (r) { return (r.type === '收入' || r.type === '支出') && r.amount !== null; });
+}
+
+function walletBalance(rows) {
+  return validRows_(rows).reduce(function (sum, r) { return sum + (r.type === '收入' ? r.amount : -r.amount); }, 0);
+}
+
+function unpaidItems(rows, name) {
+  return validRows_(rows)
+    .filter(function (r) { return r.type === '支出' && r.payer === name && !r.paid; })
+    .sort(function (a, b) { return a.row - b.row; });
+}
+
+function computeStats(rows, now, names) {
+  var month = monthKey(now);
+  var expenses = validRows_(rows).filter(function (r) {
+    return r.type === '支出' && r.recordedAt && monthKey(r.recordedAt) === month;
+  });
+  var total = expenses.reduce(function (s, r) { return s + r.amount; }, 0);
+  var pct = function (a) { return total === 0 ? 0 : Math.round(a / total * 1000) / 10; };
+  var sumWhere = function (pred) { return expenses.filter(pred).reduce(function (s, r) { return s + r.amount; }, 0); };
+  var categories = CATEGORIES.map(function (c) {
+    var a = sumWhere(function (r) { return r.category === c; });
+    return { name: c, amount: a, pct: pct(a) };
+  });
+  var uncategorized = sumWhere(function (r) { return CATEGORIES.indexOf(r.category) < 0; });
+  if (uncategorized > 0) categories.push({ name: '未分類', amount: uncategorized, pct: pct(uncategorized) });
+  var unpaid = names.map(function (n) {
+    var items = unpaidItems(rows, n);
+    return { name: n, amount: items.reduce(function (s, r) { return s + r.amount; }, 0), count: items.length };
+  });
+  return { month: month, total: total, categories: categories, unpaid: unpaid, balance: walletBalance(rows) };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { parseCellDate: parseCellDate, monthKey: monthKey, formatTaipei: formatTaipei,
     composeRecordedAt: composeRecordedAt, toCellDate: toCellDate, rowFromValues: rowFromValues, taipeiParts: taipeiParts,
     validateRecordInput: validateRecordInput, findTargetRow: findTargetRow, formatMoney: formatMoney,
-    formatRecordText: formatRecordText };
+    formatRecordText: formatRecordText, walletBalance: walletBalance, unpaidItems: unpaidItems, computeStats: computeStats };
 }
