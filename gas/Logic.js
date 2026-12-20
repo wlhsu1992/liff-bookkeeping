@@ -78,7 +78,52 @@ function rowFromValues(values, rowNumber) {
   };
 }
 
+// ===== 記帳驗證 =====
+
+function validateRecordInput(input, payerOptions) {
+  var fail = function (msg) { return { ok: false, error: msg }; };
+  input = input || {};
+  var type = str_(input.type);
+  if (type !== '收入' && type !== '支出') return fail('項目類型無效');
+  var payer = str_(input.payer);
+  if (payerOptions.indexOf(payer) < 0) return fail('誰先付無效');
+  var amountStr = str_(input.amount);
+  if (!/^\d+$/.test(amountStr) || Number(amountStr) < 1) return fail('金額須為正整數');
+  var item = str_(input.item);
+  var len = Array.from(item).length;
+  if (len < 1 || len > 10) return fail('項目須為 1–10 字');
+  var category = str_(input.category);
+  if (type === '收入' && (category === '' || category === UNSELECTED)) {
+    category = UNSELECTED;
+  } else if (CATEGORIES.indexOf(category) < 0) {
+    return fail('請選擇分類');
+  }
+  var date = str_(input.date);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !parseCellDate(date)) return fail('日期格式錯誤');
+  return { ok: true, record: { type: type, payer: payer, amount: Number(amountStr), item: item, category: category, date: date } };
+}
+
+function findTargetRow(bColumn, firstRow) {
+  for (var i = 0; i < bColumn.length; i++) {
+    if (str_(bColumn[i]) === '') return firstRow + i;
+  }
+  return firstRow + bColumn.length;
+}
+
+function formatMoney(n) {
+  var s = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (n < 0 ? '-$' : '$') + s;
+}
+
+function formatRecordText(record, balance) {
+  var kind = record.type + (record.category && record.category !== UNSELECTED ? '・' + record.category : '');
+  return '✅ 已記帳｜' + kind + '｜' + record.item + ' ' + formatMoney(record.amount) +
+    '（' + record.payer + ' 先付）' + record.date.replace(/-/g, '/') + '｜錢包餘額 ' + formatMoney(balance);
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { parseCellDate: parseCellDate, monthKey: monthKey, formatTaipei: formatTaipei,
-    composeRecordedAt: composeRecordedAt, toCellDate: toCellDate, rowFromValues: rowFromValues, taipeiParts: taipeiParts };
+    composeRecordedAt: composeRecordedAt, toCellDate: toCellDate, rowFromValues: rowFromValues, taipeiParts: taipeiParts,
+    validateRecordInput: validateRecordInput, findTargetRow: findTargetRow, formatMoney: formatMoney,
+    formatRecordText: formatRecordText };
 }
