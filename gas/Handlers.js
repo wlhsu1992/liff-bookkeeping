@@ -67,7 +67,9 @@ function handlePostback_(pb, event, deps) {
     var items = unpaidItems(deps.readRows(), pb.name);
     deps.reply(event.replyToken, [items.length ? flexSettleConfirm(pb.name, items, sumAmount_(items)) : textMsg_('目前沒有未結清的項目')]);
   } else if (pb.action === 'settleConfirm') {
-    deps.withLock(function () { settleConfirm_(pb, event, deps); });
+    deps.withLock(function () { settleConfirm_(pb, event, deps); }, function () {
+      deps.reply(event.replyToken, [textMsg_('系統忙碌中，請稍後再按一次「確定」')]);
+    });
   }
 }
 
@@ -119,6 +121,8 @@ function handleSubmit(body, deps) {
     var result = { ok: true, balance: balance, confirmText: formatRecordText(record, balance) };
     if (cacheKey) deps.cachePut(cacheKey, JSON.stringify(result));
     return result;
+  }, function () {
+    return { ok: false, error: '系統忙碌中，請稍後再送一次' };
   });
 }
 

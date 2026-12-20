@@ -4,6 +4,7 @@ var TZ_OFFSET_MS = 8 * 3600 * 1000; // Asia/Taipei，UTC+8，無日光節約
 var CATEGORIES = ['食', '住', '行', '樂', '其他'];
 var UNSELECTED = '未選取';
 var WALLET = '錢包';
+var MAX_AMOUNT = 999999999;
 
 function isDate_(v) {
   return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime());
@@ -89,6 +90,7 @@ function validateRecordInput(input, payerOptions) {
   if (payerOptions.indexOf(payer) < 0) return fail('誰先付無效');
   var amountStr = str_(input.amount);
   if (!/^\d+$/.test(amountStr) || Number(amountStr) < 1) return fail('金額須為正整數');
+  if (Number(amountStr) > MAX_AMOUNT) return fail('金額不可超過 999,999,999');
   var item = str_(input.item);
   var len = Array.from(item).length;
   if (len < 1 || len > 10) return fail('項目須為 1–10 字');

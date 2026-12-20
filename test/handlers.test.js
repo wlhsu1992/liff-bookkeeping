@@ -185,3 +185,18 @@ test('handleSubmit：同一個 requestId 重送只寫入一次並回傳相同結
   L.handleSubmit({ ...form, requestId: 'req-2' }, deps);
   assert.equal(calls.write.length, 2);
 });
+
+test('鎖忙碌：結帳確認回覆忙碌、不寫入', () => {
+  const { deps, calls } = fakeDeps({ rows: unpaidRows() });
+  deps.withLock = (fn, onBusy) => onBusy();
+  L.handleEvent(postbackEvent('action=settleConfirm&name=%E7%B6%AD0&count=2&total=300'), deps);
+  assert.deepEqual(calls.reply[0].messages, [{ type: 'text', text: '系統忙碌中，請稍後再按一次「確定」' }]);
+  assert.equal(calls.mark.length, 0);
+});
+
+test('鎖忙碌：記帳回傳忙碌錯誤、不寫入', () => {
+  const { deps, calls } = fakeDeps();
+  deps.withLock = (fn, onBusy) => onBusy();
+  assert.deepEqual({ ...L.handleSubmit(form, deps) }, { ok: false, error: '系統忙碌中，請稍後再送一次' });
+  assert.equal(calls.write.length, 0);
+});

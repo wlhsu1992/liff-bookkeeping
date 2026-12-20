@@ -1,6 +1,7 @@
 // ===== 試算表讀寫（只碰 A–H 欄） =====
 
 var FIRST_DATA_ROW = 2;
+var DATETIME_FORMAT = 'yyyy-mm-dd hh:mm:ss'; // 與既有資料（2026-12-14 19:12:00）一致
 
 function sheet_(config) {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(config.sheetName);
@@ -23,7 +24,11 @@ function sheetWriteRecord(config, record, recordedAt) {
     ? sh.getRange(FIRST_DATA_ROW, 2, last - FIRST_DATA_ROW + 1, 1).getValues().map(function (r) { return r[0]; })
     : [];
   var row = findTargetRow(bColumn, FIRST_DATA_ROW);
+  if (row > sh.getMaxRows()) {
+    sh.insertRowsAfter(sh.getMaxRows(), row - sh.getMaxRows()); // 預建列用完時補列
+  }
   sh.getRange(row, 1, 1, 8).setValues([recordToCells(record, recordedAt, config.dateMode)]);
+  if (config.dateMode === 'date') sh.getRange(row, 7).setNumberFormat(DATETIME_FORMAT);
   var aCell = sh.getRange(row, 1);
   if (!aCell.getDataValidation()) {
     aCell.insertCheckboxes(); // 預建列以外才需要補 checkbox
@@ -37,6 +42,7 @@ function sheetMarkSettled(config, rowNumbers, at) {
   rowNumbers.forEach(function (row) {
     sh.getRange(row, 1).setValue(true);
     sh.getRange(row, 8).setValue(stamp);
+    if (config.dateMode === 'date') sh.getRange(row, 8).setNumberFormat(DATETIME_FORMAT);
   });
 }
 

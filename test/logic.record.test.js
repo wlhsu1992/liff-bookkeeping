@@ -68,3 +68,8 @@ test('recordToCells：A–H 整列，項目強制為文字、A 重設、H 清空
   assert.deepEqual(cells, [false, '支出', 'Eva', 120, "'7-11", '食', '2026-12-20 12:05:06', '']);
   assert.equal(L.recordToCells(r, at, 'date')[6], at);
 });
+
+test('金額上限 9 位數', () => {
+  assert.equal(L.validateRecordInput({ ...base, amount: '999999999' }, opts).record.amount, 999999999);
+  assert.equal(L.validateRecordInput({ ...base, amount: '1000000000' }, opts).error, '金額不可超過 999,999,999');
+});

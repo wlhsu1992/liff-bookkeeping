@@ -174,6 +174,7 @@
     const errs = {};
     if (!data.payer) errs.payer = '請選擇誰先付';
     if (!/^\d+$/.test(data.amount) || Number(data.amount) < 1) errs.amount = '金額須為正整數';
+    else if (Number(data.amount) > 999999999) errs.amount = '金額不可超過 999,999,999';
     const len = [...data.item].length;
     if (len < 1 || len > 10) errs.item = '項目須為 1–10 字';
     if (data.type === '支出' && !CATEGORIES.includes(data.category)) errs.category = '請選擇分類';
@@ -244,15 +245,24 @@
 
   async function init() {
     try {
-      await liff.init({ liffId: LIFF_ID });
+      try {
+        await liff.init({ liffId: LIFF_ID });
+      } catch (e) {
+        throw new Error('LINE 初始化失敗，請從群組的「開啟記帳表單」按鈕重新開啟');
+      }
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
       idToken = liff.getIDToken();
-      const res = await fetch(GAS_URL + '?action=whoami&idToken=' + encodeURIComponent(idToken));
-      me = await res.json();
-      if (!me.ok) throw new Error(me.error || '身分驗證失敗');
+      try {
+        const res = await fetch(GAS_URL + '?action=whoami&idToken=' + encodeURIComponent(idToken));
+        me = await res.json();
+      } catch (e) {
+        // 斷線，或伺服器回傳的不是 JSON（例如 Google 錯誤頁）
+        throw new Error('無法連線到記帳伺服器，請稍後重新開啟');
+      }
+      if (!me.ok) throw new Error(me.error || '身分驗證失敗，請重新開啟表單');
     } catch (err) {
       $('loading').hidden = true;
-      banner(err.message || '初始化失敗，請在 LINE 中重新開啟');
+      banner(err.message);
       return;
     }
     radios($('payerSeg'), 'payer', me.payerOptions, me.name);

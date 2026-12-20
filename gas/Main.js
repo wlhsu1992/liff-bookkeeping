@@ -13,9 +13,13 @@ function makeDeps() {
     verifyIdToken: function (idToken) { return lineVerifyIdToken(config, idToken); },
     cacheGet: function (key) { return CacheService.getScriptCache().get(key); },
     cachePut: function (key, value) { CacheService.getScriptCache().put(key, value, 600); }, // 10 分鐘內重送不重複寫入
-    withLock: function (fn) {
+    // 拿不到鎖時呼叫 onBusy（回覆「忙碌中」），而不是丟例外讓使用者等不到回應
+    withLock: function (fn, onBusy) {
       var lock = LockService.getScriptLock();
-      lock.waitLock(10000);
+      if (!lock.tryLock(10000)) {
+        if (onBusy) return onBusy();
+        throw new Error('lock timeout');
+      }
       try {
         return fn();
       } finally {
