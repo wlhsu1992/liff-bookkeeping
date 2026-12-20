@@ -1,0 +1,6 @@
+{
+  "name": "liff-bookkeeping",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "test": "node --test \"test/*.test.js\"" }
+}
