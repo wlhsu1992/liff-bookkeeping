@@ -172,3 +172,16 @@ test('handleWhoami', () => {
   f = fakeDeps({ verify: null });
   assert.equal(L.handleWhoami('tok', f.deps).ok, false);
 });
+
+test('handleSubmit：同一個 requestId 重送只寫入一次並回傳相同結果', () => {
+  const { deps, calls } = fakeDeps();
+  const cache = {};
+  deps.cacheGet = (k) => cache[k] || null;
+  deps.cachePut = (k, v) => { cache[k] = v; };
+  const first = L.handleSubmit({ ...form, requestId: 'req-1' }, deps);
+  const second = L.handleSubmit({ ...form, requestId: 'req-1' }, deps);
+  assert.equal(calls.write.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(second)), JSON.parse(JSON.stringify(first)));
+  L.handleSubmit({ ...form, requestId: 'req-2' }, deps);
+  assert.equal(calls.write.length, 2);
+});

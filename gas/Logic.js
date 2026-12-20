@@ -103,6 +103,12 @@ function validateRecordInput(input, payerOptions) {
   return { ok: true, record: { type: type, payer: payer, amount: Number(amountStr), item: item, category: category, date: date } };
 }
 
+// 寫入試算表的一整列 A–H：A 重設為未勾、項目加 ' 前綴避免被轉成日期／數字／公式、H 清空
+function recordToCells(record, recordedAt, dateMode) {
+  return [false, record.type, record.payer, record.amount, "'" + record.item, record.category,
+    toCellDate(recordedAt, dateMode), ''];
+}
+
 function findTargetRow(bColumn, firstRow) {
   for (var i = 0; i < bColumn.length; i++) {
     if (str_(bColumn[i]) === '') return firstRow + i;
@@ -162,5 +168,5 @@ if (typeof module !== 'undefined') {
   module.exports = { parseCellDate: parseCellDate, monthKey: monthKey, formatTaipei: formatTaipei,
     composeRecordedAt: composeRecordedAt, toCellDate: toCellDate, rowFromValues: rowFromValues, taipeiParts: taipeiParts,
     validateRecordInput: validateRecordInput, findTargetRow: findTargetRow, formatMoney: formatMoney,
-    formatRecordText: formatRecordText, walletBalance: walletBalance, unpaidItems: unpaidItems, computeStats: computeStats };
+    formatRecordText: formatRecordText, recordToCells: recordToCells, walletBalance: walletBalance, unpaidItems: unpaidItems, computeStats: computeStats };
 }

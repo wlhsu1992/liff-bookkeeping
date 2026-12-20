@@ -60,3 +60,11 @@ test('formatRecordText', () => {
   const inc = L.validateRecordInput({ ...base, type: '收入', payer: '維0', amount: '6000', item: '維0存入', category: '' }, opts).record;
   assert.equal(L.formatRecordText(inc, 8079), '✅ 已記帳｜收入｜維0存入 $6,000（維0 先付）2026/12/20｜錢包餘額 $8,079');
 });
+
+test('recordToCells：A–H 整列，項目強制為文字、A 重設、H 清空', () => {
+  const r = L.validateRecordInput({ ...base, item: '7-11' }, opts).record;
+  const at = new Date('2026-12-20T04:05:06Z');
+  const cells = L.recordToCells(r, at, 'text');
+  assert.deepEqual(cells, [false, '支出', 'Eva', 120, "'7-11", '食', '2026-12-20 12:05:06', '']);
+  assert.equal(L.recordToCells(r, at, 'date')[6], at);
+});

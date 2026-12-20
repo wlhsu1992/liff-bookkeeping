@@ -11,6 +11,8 @@ function makeDeps() {
     reply: function (token, messages) { return lineReply(config, token, messages); },
     push: function (to, messages) { linePush(config, to, messages); },
     verifyIdToken: function (idToken) { return lineVerifyIdToken(config, idToken); },
+    cacheGet: function (key) { return CacheService.getScriptCache().get(key); },
+    cachePut: function (key, value) { CacheService.getScriptCache().put(key, value, 600); }, // 10 分鐘內重送不重複寫入
     withLock: function (fn) {
       var lock = LockService.getScriptLock();
       lock.waitLock(10000);

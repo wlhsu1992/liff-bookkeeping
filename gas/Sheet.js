@@ -23,9 +23,7 @@ function sheetWriteRecord(config, record, recordedAt) {
     ? sh.getRange(FIRST_DATA_ROW, 2, last - FIRST_DATA_ROW + 1, 1).getValues().map(function (r) { return r[0]; })
     : [];
   var row = findTargetRow(bColumn, FIRST_DATA_ROW);
-  sh.getRange(row, 2, 1, 6).setValues([[
-    record.type, record.payer, record.amount, record.item, record.category, toCellDate(recordedAt, config.dateMode)
-  ]]);
+  sh.getRange(row, 1, 1, 8).setValues([recordToCells(record, recordedAt, config.dateMode)]);
   var aCell = sh.getRange(row, 1);
   if (!aCell.getDataValidation()) {
     aCell.insertCheckboxes(); // 預建列以外才需要補 checkbox

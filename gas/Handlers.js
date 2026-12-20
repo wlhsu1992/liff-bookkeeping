@@ -108,10 +108,17 @@ function handleSubmit(body, deps) {
   var v = validateRecordInput(body, [WALLET].concat(userNames_(deps.config)));
   if (!v.ok) return { ok: false, error: v.error };
   var record = v.record;
+  var cacheKey = body.requestId && deps.cacheGet ? 'submit:' + body.requestId : null;
   return deps.withLock(function () {
+    if (cacheKey) {
+      var cached = deps.cacheGet(cacheKey);
+      if (cached) return JSON.parse(cached); // 重送：不重複寫入
+    }
     deps.writeRecord(record, composeRecordedAt(record.date, deps.now()));
     var balance = walletBalance(deps.readRows());
-    return { ok: true, balance: balance, confirmText: formatRecordText(record, balance) };
+    var result = { ok: true, balance: balance, confirmText: formatRecordText(record, balance) };
+    if (cacheKey) deps.cachePut(cacheKey, JSON.stringify(result));
+    return result;
   });
 }
 

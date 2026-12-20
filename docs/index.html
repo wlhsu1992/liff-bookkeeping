@@ -135,6 +135,8 @@
   let idToken = null;
   let me = null;
   let pending = null; // 確認中的資料
+  let requestId = null; // 每次進入確認畫面產生一次，重送時沿用以防重複記帳
+  const newRequestId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
 
   function show(view) {
     for (const v of ['loading', 'formView', 'confirmView', 'doneView']) $(v).hidden = v !== view;
@@ -203,13 +205,22 @@
     banner('');
     $('submitBtn').disabled = $('backBtn').disabled = true;
     $('submitBtn').textContent = '送出中…';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
     try {
-      const res = await fetch(GAS_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ idToken, ...pending }),
-      });
-      const out = await res.json();
+      let out;
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ idToken, requestId, ...pending }),
+          signal: controller.signal,
+        });
+        out = await res.json();
+      } catch (netErr) {
+        // 逾時、斷線或回應無法解析：結果不確定。同一個 requestId 重送不會重複記帳。
+        throw new Error('連線逾時或中斷，無法確定是否已記帳。可以直接再按「確定送出」，不會重複記帳。');
+      }
       if (!out.ok) throw new Error(out.error || '寫入失敗');
       $('balance').textContent = money(out.balance);
       $('sendWarn').hidden = true;
@@ -218,6 +229,7 @@
     } catch (err) {
       banner(err.message || '送出失敗，請稍後再試');
     } finally {
+      clearTimeout(timer);
       $('submitBtn').disabled = $('backBtn').disabled = false;
       $('submitBtn').textContent = '確定送出';
     }
@@ -255,7 +267,7 @@
     banner('');
     const d = collect();
     if (!d) return;
-    pending = d; renderSummary(d); show('confirmView');
+    pending = d; requestId = newRequestId(); renderSummary(d); show('confirmView');
   });
   $('backBtn').addEventListener('click', () => { banner(''); show('formView'); });
   $('submitBtn').addEventListener('click', submit);
