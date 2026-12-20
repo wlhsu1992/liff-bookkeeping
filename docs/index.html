@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小家基金記帳</title>
+<style>
+  :root {
+    --green: #1F7A5C; --green-soft: #E6F2ED; --red: #C0392B; --ink: #1D2A24;
+    --muted: #6B7A72; --line: #DCE5E0; --bg: #F6F8F7; --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  main { max-width: 480px; margin: 0 auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 20px; margin: 4px 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  label.title { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { flex: 1 1 0; min-width: 48px; text-align: center; padding: 10px 6px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fff; cursor: pointer; user-select: none; }
+  .seg input:checked + label { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+  .seg input:focus-visible + label { outline: 2px solid var(--green); outline-offset: 2px; }
+  input.text { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  input.text:focus { outline: 2px solid var(--green); border-color: transparent; }
+  .amount-wrap { position: relative; }
+  .amount-wrap span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .amount-wrap input { padding-left: 28px; font-size: 20px; font-weight: 600; }
+  .err { color: var(--red); font-size: 13px; min-height: 0; margin-top: 4px; }
+  .err:empty { display: none; }
+  .hint { color: var(--muted); font-size: 13px; text-align: right; margin-top: 4px; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  button { flex: 1; font: inherit; font-weight: 600; padding: 13px; border-radius: 12px; border: 1px solid var(--green); cursor: pointer; }
+  button.primary { background: var(--green); color: #fff; }
+  button.secondary { background: #fff; color: var(--green); }
+  button:disabled { opacity: .55; cursor: default; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; text-align: right; font-weight: 600; word-break: break-all; }
+  .banner { padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; font-size: 14px; }
+  .banner.error { background: #FBEAE8; color: var(--red); }
+  .banner.warn { background: #FFF6E0; color: #8A6100; }
+  .done { text-align: center; padding: 24px 16px; }
+  .done .check { font-size: 44px; }
+  .done .balance { font-size: 28px; font-weight: 700; color: var(--green); margin-top: 4px; }
+  .center { text-align: center; color: var(--muted); padding: 48px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>小家基金記帳</h1>
+  <div id="banner" class="banner error" hidden></div>
+
+  <section id="loading" class="center">載入中…</section>
+
+  <!-- 表單 -->
+  <section id="formView" hidden>
+    <form id="form" class="card" novalidate>
+      <div class="field">
+        <label class="title">項目類型</label>
+        <div class="seg" id="typeSeg">
+          <input type="radio" name="type" id="t-out" value="支出" checked><label for="t-out">支出</label>
+          <input type="radio" name="type" id="t-in" value="收入"><label for="t-in">收入</label>
+        </div>
+      </div>
+      <div class="field">
+        <label class="title">誰先付</label>
+        <div class="seg" id="payerSeg"></div>
+        <div class="err" id="e-payer"></div>
+      </div>
+      <div class="field">
+        <label class="title" for="amount">金額</label>
+        <div class="amount-wrap"><span>$</span>
+          <input class="text" id="amount" name="amount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
+        </div>
+        <div class="err" id="e-amount"></div>
+      </div>
+      <div class="field">
+        <label class="title" for="item">項目</label>
+        <input class="text" id="item" name="item" autocomplete="off" placeholder="例如：午餐">
+        <div class="hint" id="itemCount">0 / 10</div>
+        <div class="err" id="e-item"></div>
+      </div>
+      <div class="field" id="categoryField">
+        <label class="title">分類</label>
+        <div class="seg" id="catSeg"></div>
+        <div class="err" id="e-category"></div>
+      </div>
+      <div class="field">
+        <label class="title" for="date">日期</label>
+        <input class="text" type="date" id="date" name="date">
+        <div class="err" id="e-date"></div>
+      </div>
+    </form>
+    <div class="actions"><button class="primary" id="nextBtn" type="button">下一步</button></div>
+  </section>
+
+  <!-- 確認 -->
+  <section id="confirmView" hidden>
+    <div class="card"><dl id="summary"></dl></div>
+    <div class="actions">
+      <button class="secondary" id="backBtn" type="button">返回修改</button>
+      <button class="primary" id="submitBtn" type="button">確定送出</button>
+    </div>
+  </section>
+
+  <!-- 完成 -->
+  <section id="doneView" hidden>
+    <div id="sendWarn" class="banner warn" hidden>已寫入，但未能發送群組訊息</div>
+    <div class="card done">
+      <div class="check">✅</div>
+      <div>已記帳</div>
+      <div style="margin-top:16px;color:var(--muted)">錢包目前餘額</div>
+      <div class="balance" id="balance"></div>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="againBtn" type="button">再記一筆</button>
+      <button class="primary" id="closeBtn" type="button">關閉</button>
+    </div>
+  </section>
+</main>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+  // ===== 部署時填入 =====
+  const LIFF_ID = 'REPLACE_ME';
+  const GAS_URL = 'REPLACE_ME';
+
+  const CATEGORIES = ['食', '住', '行', '樂', '其他'];
+  const $ = (id) => document.getElementById(id);
+  let idToken = null;
+  let me = null;
+  let pending = null; // 確認中的資料
+
+  function show(view) {
+    for (const v of ['loading', 'formView', 'confirmView', 'doneView']) $(v).hidden = v !== view;
+    window.scrollTo(0, 0);
+  }
+  function banner(msg) { $('banner').textContent = msg || ''; $('banner').hidden = !msg; }
+  function money(n) { return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
+  function todayTaipei() {
+    const t = new Date(Date.now() + 8 * 3600e3);
+    return t.toISOString().slice(0, 10);
+  }
+  function radios(container, name, values, checked) {
+    container.innerHTML = '';
+    values.forEach((v, i) => {
+      const id = name + '-' + i;
+      const input = Object.assign(document.createElement('input'), { type: 'radio', name, id, value: v, checked: v === checked });
+      const label = Object.assign(document.createElement('label'), { htmlFor: id, textContent: v });
+      container.append(input, label);
+    });
+  }
+  const val = (name) => (document.querySelector(`input[name="${name}"]:checked`) || {}).value || '';
+
+  function syncType() {
+    const isIncome = val('type') === '收入';
+    $('categoryField').hidden = isIncome;
+    if (isIncome) document.querySelectorAll('input[name="category"]').forEach((r) => (r.checked = false));
+  }
+  function syncCount() { $('itemCount').textContent = [...$('item').value.trim()].length + ' / 10'; }
+
+  function collect() {
+    const data = {
+      type: val('type'), payer: val('payer'), amount: $('amount').value.trim(),
+      item: $('item').value.trim(), category: val('category'), date: $('date').value,
+    };
+    const errs = {};
+    if (!data.payer) errs.payer = '請選擇誰先付';
+    if (!/^\d+$/.test(data.amount) || Number(data.amount) < 1) errs.amount = '金額須為正整數';
+    const len = [...data.item].length;
+    if (len < 1 || len > 10) errs.item = '項目須為 1–10 字';
+    if (data.type === '支出' && !CATEGORIES.includes(data.category)) errs.category = '請選擇分類';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date)) errs.date = '請選擇日期';
+    for (const k of ['payer', 'amount', 'item', 'category', 'date']) $('e-' + k).textContent = errs[k] || '';
+    return Object.keys(errs).length ? null : data;
+  }
+
+  function renderSummary(d) {
+    const rows = [['項目類型', d.type], ['誰先付', d.payer], ['金額', money(Number(d.amount))], ['項目', d.item]];
+    if (d.type === '支出') rows.push(['分類', d.category]);
+    rows.push(['日期', d.date.replace(/-/g, '/')]);
+    $('summary').innerHTML = '';
+    for (const [k, v] of rows) {
+      $('summary').append(Object.assign(document.createElement('dt'), { textContent: k }),
+        Object.assign(document.createElement('dd'), { textContent: v }));
+    }
+  }
+
+  function resetForm() {
+    $('amount').value = ''; $('item').value = ''; $('date').value = todayTaipei();
+    document.getElementById('t-out').checked = true;
+    document.querySelectorAll('input[name="category"]').forEach((r) => (r.checked = false));
+    syncType(); syncCount();
+    for (const k of ['payer', 'amount', 'item', 'category', 'date']) $('e-' + k).textContent = '';
+  }
+
+  async function submit() {
+    banner('');
+    $('submitBtn').disabled = $('backBtn').disabled = true;
+    $('submitBtn').textContent = '送出中…';
+    try {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ idToken, ...pending }),
+      });
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error || '寫入失敗');
+      $('balance').textContent = money(out.balance);
+      $('sendWarn').hidden = true;
+      show('doneView');
+      await sendToChat(out.confirmText);
+    } catch (err) {
+      banner(err.message || '送出失敗，請稍後再試');
+    } finally {
+      $('submitBtn').disabled = $('backBtn').disabled = false;
+      $('submitBtn').textContent = '確定送出';
+    }
+  }
+
+  async function sendToChat(text) {
+    const ctx = liff.isInClient() ? liff.getContext() : null;
+    if (!ctx || !['group', 'room', 'utou'].includes(ctx.type)) { $('sendWarn').hidden = false; return; }
+    try { await liff.sendMessages([{ type: 'text', text }]); }
+    catch (e) { $('sendWarn').hidden = false; }
+  }
+
+  async function init() {
+    try {
+      await liff.init({ liffId: LIFF_ID });
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      idToken = liff.getIDToken();
+      const res = await fetch(GAS_URL + '?action=whoami&idToken=' + encodeURIComponent(idToken));
+      me = await res.json();
+      if (!me.ok) throw new Error(me.error || '身分驗證失敗');
+    } catch (err) {
+      $('loading').hidden = true;
+      banner(err.message || '初始化失敗，請在 LINE 中重新開啟');
+      return;
+    }
+    radios($('payerSeg'), 'payer', me.payerOptions, me.name);
+    radios($('catSeg'), 'category', CATEGORIES, null);
+    resetForm();
+    show('formView');
+  }
+
+  document.querySelectorAll('input[name="type"]').forEach((r) => r.addEventListener('change', syncType));
+  $('item').addEventListener('input', syncCount);
+  $('nextBtn').addEventListener('click', () => {
+    banner('');
+    const d = collect();
+    if (!d) return;
+    pending = d; renderSummary(d); show('confirmView');
+  });
+  $('backBtn').addEventListener('click', () => { banner(''); show('formView'); });
+  $('submitBtn').addEventListener('click', submit);
+  $('againBtn').addEventListener('click', () => { banner(''); resetForm(); show('formView'); });
+  $('closeBtn').addEventListener('click', () => liff.closeWindow());
+
+  init();
+</script>
+</body>
+</html>
