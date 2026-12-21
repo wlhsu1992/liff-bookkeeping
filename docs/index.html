@@ -73,10 +73,10 @@
   <div class="head"><img src="img/logo.png" alt=""><h1>小家基金記帳</h1></div>
   <div id="banner" class="banner error" hidden><img src="img/cry.png" alt=""><span id="bannerText"></span></div>
 
-  <section id="loading" class="center"><img class="dog bob" src="img/run.png" alt="" width="72">載入中…</section>
+  <section id="loading" class="center" hidden><img class="dog bob" src="img/run.png" alt="" width="72">載入中…</section>
 
   <!-- 表單 -->
-  <section id="formView" hidden>
+  <section id="formView">
     <form id="form" class="card" novalidate>
       <div class="field">
         <label class="title">項目類型</label>
@@ -143,16 +143,21 @@
   </section>
 </main>
 
-<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script id="liffSdk" async src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
   // ===== 部署時填入 =====
   const LIFF_ID = '2013300917-UWPcdxNC';
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbwKTlfGL-WHLq4gLe8EwmlZYz49yRtZPtm8GK9GxrZgmoHX6LgZuysxPwsSGb5shFnP/exec';
 
   const CATEGORIES = ['食', '住', '行', '樂', '其他'];
+  // 首次開啟、尚未取得伺服器設定前先用這組；之後以伺服器回傳（並快取）的為準
+  const DEFAULT_PAYERS = ['錢包', 'Eva', '維0'];
+  const CACHE_KEY = 'whoami:v1';
   const $ = (id) => document.getElementById(id);
   let idToken = null;
   let me = null;
+  let ready = null; // 背景登入與身分確認；送出前會等它完成
+  let payerTouched = false; // 使用者自己選過誰先付，就不要被背景結果覆蓋
   let pending = null; // 確認中的資料
   let requestId = null; // 每次進入確認畫面產生一次，重送時沿用以防重複記帳
   const newRequestId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
@@ -234,6 +239,7 @@
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
+      await ready; // 背景登入／身分確認尚未完成時在這裡等；失敗會丟出錯誤訊息
       let out;
       try {
         const res = await fetch(GAS_URL, {
@@ -269,36 +275,60 @@
     catch (e) { $('sendWarn').hidden = false; }
   }
 
-  async function init() {
+  function readCache() {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || null; } catch (e) { return null; }
+  }
+  function writeCache(v) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(v)); } catch (e) { /* 無痕或停用儲存空間時略過 */ }
+  }
+  function renderPayers(options, name) {
+    const keep = payerTouched ? val('payer') : null;
+    radios($('payerSeg'), 'payer', options, keep && options.includes(keep) ? keep : name);
+  }
+  function sdkLoaded() {
+    if (window.liff) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      $('liffSdk').addEventListener('load', resolve);
+      $('liffSdk').addEventListener('error', () => reject(new Error('LINE 元件載入失敗，請檢查網路後重新開啟')));
+    });
+  }
+
+  // 背景：LIFF 初始化 → 取得 idToken → 向伺服器確認身分。表單不必等它。
+  async function boot() {
+    await sdkLoaded();
     try {
-      try {
-        await liff.init({ liffId: LIFF_ID });
-      } catch (e) {
-        throw new Error('LINE 初始化失敗，請從群組的「開啟記帳表單」按鈕重新開啟');
-      }
-      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-      idToken = liff.getIDToken();
-      try {
-        const res = await fetch(GAS_URL + '?action=whoami&idToken=' + encodeURIComponent(idToken));
-        me = await res.json();
-      } catch (e) {
-        // 斷線，或伺服器回傳的不是 JSON（例如 Google 錯誤頁）
-        throw new Error('無法連線到記帳伺服器，請稍後重新開啟');
-      }
-      if (!me.ok) throw new Error(me.error || '身分驗證失敗，請重新開啟表單');
-    } catch (err) {
-      $('loading').hidden = true;
-      banner(err.message);
-      return;
+      await liff.init({ liffId: LIFF_ID });
+    } catch (e) {
+      throw new Error('LINE 初始化失敗，請從群組的「開啟記帳表單」按鈕重新開啟');
     }
-    radios($('payerSeg'), 'payer', me.payerOptions, me.name);
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
+    idToken = liff.getIDToken();
+    try {
+      const res = await fetch(GAS_URL + '?action=whoami&idToken=' + encodeURIComponent(idToken));
+      me = await res.json();
+    } catch (e) {
+      // 斷線，或伺服器回傳的不是 JSON（例如 Google 錯誤頁）
+      throw new Error('無法連線到記帳伺服器，請稍後重新開啟');
+    }
+    if (!me.ok) throw new Error(me.error || '身分驗證失敗，請重新開啟表單');
+    writeCache({ name: me.name, payerOptions: me.payerOptions });
+    renderPayers(me.payerOptions, me.name);
+  }
+
+  function init() {
+    // 立即顯示表單：誰先付用上次快取的設定（第一次開啟用預設值），背景確認後再校正
+    const cached = readCache();
     radios($('catSeg'), 'category', CATEGORIES, null);
+    renderPayers(cached ? cached.payerOptions : DEFAULT_PAYERS, cached ? cached.name : null);
     resetForm();
     show('formView');
+    ready = boot();
+    ready.catch((err) => banner(err.message));
   }
 
   document.querySelectorAll('input[name="type"]').forEach((r) => r.addEventListener('change', syncType));
   $('item').addEventListener('input', syncCount);
+  $('payerSeg').addEventListener('change', () => { payerTouched = true; });
   $('nextBtn').addEventListener('click', () => {
     banner('');
     const d = collect();
