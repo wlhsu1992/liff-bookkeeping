@@ -51,18 +51,41 @@ const mentionEvent = (text, mentionees, userId = 'U_EVA') => ({
   ...textEvent(text, userId), message: { type: 'text', text, mention: { mentionees } },
 });
 const atBot = (text) => mentionEvent(text, [{ index: 0, length: 6, type: 'user', isSelf: true }]);
-// 記帳直接開 LIFF（deps.config.liffId = LIFF1）；統計、結帳送出指令文字
-const QUICK_ACTIONS = ['uri:https://liff.line.me/LIFF1', 'message:統計', 'message:結帳'];
-const actionKey = (a) => a.type + ':' + (a.type === 'uri' ? a.uri : a.text);
+// 記帳直接開 LIFF（deps.config.liffId = LIFF1）；統計、結帳用 postback
+const QUICK_ACTIONS = ['uri:https://liff.line.me/LIFF1', 'postback:action=stats', 'postback:action=settleList'];
+const actionKey = (a) => a.type + ':' + (a.type === 'uri' ? a.uri : a.data);
 const quickActions = (q) => q && q.items.map(i => actionKey(i.action));
 
-test('@bot：回覆選單卡片，記帳直接開表單、統計／結帳送出指令', () => {
+test('@bot：回覆選單卡片，記帳直接開表單、統計／結帳用 postback', () => {
   const { deps, calls } = fakeDeps();
   L.handleEvent(atBot('@記帳狗勾 '), deps);
   assert.equal(calls.reply.length, 1);
   const s = replyText(calls);
   assert.ok(s.includes('"type":"uri","label":"📝 記帳","uri":"https://liff.line.me/LIFF1"'));
-  for (const t of ['統計', '結帳']) assert.ok(s.includes('"type":"message","label":') && s.includes('"text":"' + t + '"'), t);
+  assert.ok(s.includes('"data":"action=stats"') && s.includes('"data":"action=settleList"'));
+});
+
+test('postback 統計：直接回統計卡片', () => {
+  const { deps, calls } = fakeDeps();
+  L.handleEvent(postbackEvent('action=stats'), deps);
+  assert.equal(calls.reply.length, 1);
+  assert.ok(replyText(calls).includes('📊 2026-12 統計'));
+});
+
+test('postback 結帳：有未轉時回結帳清單、沒有時回文字', () => {
+  let f = fakeDeps({ rows: unpaidRows() });
+  L.handleEvent(postbackEvent('action=settleList'), f.deps);
+  assert.ok(replyText(f.calls).includes('結清 維0'));
+  f = fakeDeps();
+  L.handleEvent(postbackEvent('action=settleList'), f.deps);
+  assert.deepEqual(f.calls.reply[0].messages, [{ type: 'text', text: '目前沒有未結清的項目' }]);
+});
+
+test('postback 統計／結帳：非白名單不回應', () => {
+  const { deps, calls } = fakeDeps();
+  L.handleEvent(postbackEvent('action=stats', 'U_STRANGER'), deps);
+  L.handleEvent(postbackEvent('action=settleList', 'U_STRANGER'), deps);
+  assert.equal(calls.reply.length, 0);
 });
 
 test('@bot 後面接指令：直接執行該指令', () => {

@@ -58,17 +58,17 @@ function flexRecordLauncher(liffId) {
   ], 'wave'));
 }
 
-// 選單：記帳直接開 LIFF 表單；統計、結帳等同在群組送出指令文字
+// 選單：記帳直接開 LIFF 表單；統計、結帳用 postback（不帶 displayText，聊天室不會多出指令文字）
 var MENU_ITEMS = [
-  { label: '📝 記帳', text: '記帳', icon: 'wave', hint: '開表單記一筆', liff: true },
-  { label: '📊 統計', text: '統計', icon: 'think', hint: '本月花費與未轉金額' },
-  { label: '💰 結帳', text: '結帳', icon: 'card', hint: '結清墊付的款項' }
+  { label: '📝 記帳', icon: 'wave', hint: '開表單記一筆', liff: true },
+  { label: '📊 統計', icon: 'think', hint: '本月花費與未轉金額', data: 'action=stats' },
+  { label: '💰 結帳', icon: 'card', hint: '結清墊付的款項', data: 'action=settleList' }
 ];
 
 function menuAction_(m, liffId) {
   return m.liff
     ? { type: 'uri', label: m.label, uri: 'https://liff.line.me/' + liffId }
-    : { type: 'message', label: m.label, text: m.text };
+    : { type: 'postback', label: m.label, data: m.data };
 }
 
 function flexMenuItem_(m, liffId) {

@@ -68,14 +68,15 @@ test('flexSettleConfirm 明細最多 10 筆', () => {
   assert.ok(!JSON.stringify(L.flexSettleConfirm('Eva', items.slice(0, 3), 30)).includes('…等共'));
 });
 
-// 記帳直接開 LIFF；統計、結帳送出指令文字
-const MENU_ACTIONS = [['uri', 'https://liff.line.me/LIFF1'], ['message', '統計'], ['message', '結帳']];
-const actionKey = (a) => [a.type, a.type === 'uri' ? a.uri : a.text];
+// 記帳直接開 LIFF；統計、結帳用 postback（不在聊天室顯示文字）
+const MENU_ACTIONS = [['uri', 'https://liff.line.me/LIFF1'], ['postback', 'action=stats'], ['postback', 'action=settleList']];
+const actionKey = (a) => [a.type, a.type === 'uri' ? a.uri : a.data];
 
-test('flexMenu：記帳直接開表單，統計／結帳送出指令', () => {
+test('flexMenu：記帳直接開表單，統計／結帳用 postback 且不顯示文字', () => {
   const m = plain(L.flexMenu('LIFF1'));
   assert.equal(m.type, 'flex');
   assert.deepEqual(actions(m).map(actionKey), MENU_ACTIONS);
+  for (const a of actions(m)) assert.ok(!('displayText' in a) && !('text' in a));
 });
 
 // 找出訊息內所有圖片網址
@@ -110,6 +111,7 @@ test('withQuickReply：只在最後一則加上快捷按鈕，不改原訊息', 
   assert.equal(out[0].quickReply, undefined);
   assert.ok(out[1].quickReply.items.every(i => i.type === 'action'));
   assert.deepEqual(out[1].quickReply.items.map(i => actionKey(i.action)), MENU_ACTIONS);
+  for (const i of out[1].quickReply.items) assert.ok(!('displayText' in i.action) && !('text' in i.action));
   for (const i of out[1].quickReply.items) assert.ok([...i.action.label].length <= 20);
   assert.equal(b.quickReply, undefined);
 });

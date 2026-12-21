@@ -56,7 +56,6 @@ function handleEvent(event, deps) {
 }
 
 function handleCommand_(command, mentionedSelf, event, deps) {
-  var names = userNames_(deps.config);
   if (COMMANDS.indexOf(command) < 0) {
     if (mentionedSelf) deps.reply(event.replyToken, [flexMenu(deps.config.liffId)]);
     return;
@@ -64,12 +63,20 @@ function handleCommand_(command, mentionedSelf, event, deps) {
   if (command === '記帳') {
     deps.reply(event.replyToken, [flexRecordLauncher(deps.config.liffId)]);
   } else if (command === '統計') {
-    deps.reply(event.replyToken, [flexStats(computeStats(deps.readRows(), deps.now(), names))]);
+    replyStats_(event, deps);
   } else if (command === '結帳') {
-    var unpaid = computeStats(deps.readRows(), deps.now(), names).unpaid;
-    var any = unpaid.some(function (u) { return u.count > 0; });
-    deps.reply(event.replyToken, [any ? flexSettleList(unpaid) : textMsg_('目前沒有未結清的項目')]);
+    replySettleList_(event, deps);
   }
+}
+
+function replyStats_(event, deps) {
+  deps.reply(event.replyToken, [flexStats(computeStats(deps.readRows(), deps.now(), userNames_(deps.config)))]);
+}
+
+function replySettleList_(event, deps) {
+  var unpaid = computeStats(deps.readRows(), deps.now(), userNames_(deps.config)).unpaid;
+  var any = unpaid.some(function (u) { return u.count > 0; });
+  deps.reply(event.replyToken, [any ? flexSettleList(unpaid) : textMsg_('目前沒有未結清的項目')]);
 }
 
 function sumAmount_(items) {
@@ -82,6 +89,8 @@ function handlePostback_(pb, event, deps) {
     deps.reply(event.replyToken, [textMsg_('已取消')]);
     return;
   }
+  if (pb.action === 'stats') return replyStats_(event, deps);
+  if (pb.action === 'settleList') return replySettleList_(event, deps);
   if (names.indexOf(pb.name) < 0) return;
 
   if (pb.action === 'settle') {
