@@ -1,9 +1,13 @@
 // ===== Flex 訊息建構（純邏輯） =====
 
-var FLEX_GREEN = '#1F7A5C';
+// 記帳狗勾配色（與 LIFF 表單 docs/index.html 的 :root 一致）
+var FLEX_INK = '#3A2A14';
+var FLEX_BUTTER = '#F4D27E';
+var FLEX_LINE = '#E8DDBF';
+var FLEX_MUTED = '#8A7A5C';
 
 function flexText_(text, opts) {
-  var o = { type: 'text', text: text, wrap: true, size: 'sm', color: '#333333' };
+  var o = { type: 'text', text: text, wrap: true, size: 'sm', color: FLEX_INK };
   for (var k in (opts || {})) o[k] = opts[k];
   return o;
 }
@@ -18,7 +22,7 @@ function flexRow_(left, right, opts) {
 }
 
 function flexSep_() {
-  return { type: 'separator', margin: 'md' };
+  return { type: 'separator', margin: 'md', color: FLEX_LINE };
 }
 
 // 狗勾圖放在 GitHub Pages（Flex 圖片必須是 HTTPS 網址）
@@ -44,8 +48,12 @@ function flexBubble_(title, bodyContents, footerButtons, icon) {
   return bubble;
 }
 
+// 按鈕做成可點的 box，才能像表單一樣有描邊：主按鈕狗勾黃＋墨色框，次要按鈕白底淡框
 function flexButton_(action, style) {
-  return { type: 'button', style: style || 'primary', color: style === 'secondary' ? undefined : FLEX_GREEN, height: 'sm', action: action };
+  var primary = style !== 'secondary';
+  return { type: 'box', layout: 'vertical', action: action, cornerRadius: '14px', borderWidth: '2px', paddingAll: '10px',
+    backgroundColor: primary ? FLEX_BUTTER : '#FFFFFF', borderColor: primary ? FLEX_INK : FLEX_LINE,
+    contents: [flexText_(action.label, { align: 'center', weight: 'bold', size: 'md', color: primary ? FLEX_INK : FLEX_BROWN })] };
 }
 
 function flexMessage_(altText, bubble) {
@@ -74,13 +82,13 @@ function menuAction_(m, liffId) {
 function flexMenuItem_(m, liffId) {
   return {
     type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', paddingAll: '8px',
-    cornerRadius: '12px', borderWidth: '1px', borderColor: '#E8DDBF', backgroundColor: '#FFFFFF',
+    cornerRadius: '12px', borderWidth: '1px', borderColor: FLEX_LINE, backgroundColor: '#FFFFFF',
     action: menuAction_(m, liffId),
     contents: [
       flexImg_(m.icon, '48px'),
       { type: 'box', layout: 'vertical', contents: [
         flexText_(m.label, { weight: 'bold', size: 'md', color: FLEX_BROWN }),
-        flexText_(m.hint, { size: 'xs', color: '#8A7A5C' })
+        flexText_(m.hint, { size: 'xs', color: FLEX_MUTED })
       ] }
     ]
   };
@@ -112,6 +120,18 @@ function formatPct_(p) {
   return p.toFixed(1) + '%';
 }
 
+// 錢包餘額卡：和 LIFF 完成畫面的錢包卡同一個樣子
+function flexWallet_(balance) {
+  return { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', margin: 'lg', paddingAll: '10px',
+    backgroundColor: FLEX_CREAM, borderColor: FLEX_INK, borderWidth: '2px', cornerRadius: '14px', contents: [
+      flexImg_('wallet', '36px'),
+      { type: 'box', layout: 'vertical', contents: [
+        flexText_('錢包餘額', { size: 'xs', color: FLEX_MUTED }),
+        flexText_(formatMoney(balance), { size: 'xl', weight: 'bold' })
+      ] }
+    ] };
+}
+
 function flexStats(stats) {
   var body = [flexRow_('本月總花費', formatMoney(stats.total), { weight: 'bold' }), flexSep_()];
   stats.categories.forEach(function (c) {
@@ -121,7 +141,7 @@ function flexStats(stats) {
   stats.unpaid.forEach(function (u) {
     body.push(flexRow_(u.name, formatMoney(u.amount) + '（' + u.count + ' 筆）'));
   });
-  body.push(flexSep_(), flexRow_('錢包餘額', formatMoney(stats.balance), { weight: 'bold' }));
+  body.push(flexWallet_(stats.balance));
   var title = '📊 ' + stats.month + ' 統計';
   return flexMessage_(title, flexBubble_(title, body, null, 'think'));
 }
@@ -141,7 +161,7 @@ function flexSettleConfirm(name, items, total) {
     var date = r.recordedAt ? formatTaipei(r.recordedAt, 'yyyy/MM/dd') : '----/--/--';
     return flexText_(date + ' ' + r.item + ' ' + formatMoney(r.amount));
   });
-  if (items.length > 10) body.push(flexText_('…等共 ' + items.length + ' 筆', { color: '#888888' }));
+  if (items.length > 10) body.push(flexText_('…等共 ' + items.length + ' 筆', { color: FLEX_MUTED }));
   body.push(flexSep_(), flexText_('確定將 ' + name + ' 的 ' + items.length + ' 筆、共 ' + formatMoney(total) + ' 標記為已轉帳？', { weight: 'bold' }));
   return flexMessage_('確認結清 ' + name, flexBubble_('確認結清 ' + name, body, [
     flexButton_({ type: 'postback', label: '確定',

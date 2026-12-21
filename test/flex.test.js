@@ -100,7 +100,7 @@ test('flexMenu：標題與三個選項都有狗勾圖示', () => {
 test('各卡片標題都有狗勾圖示', () => {
   const items = [L.rowFromValues([false, '支出', 'Eva', 10, '早餐', '食', '2026-12-14 19:12:00', ''], 2)];
   assert.deepEqual(images(L.flexRecordLauncher('x')), [IMG('wave')]);
-  assert.deepEqual(images(L.flexStats(stats)), [IMG('think')]);
+  assert.deepEqual(images(L.flexStats(stats)), [IMG('think'), IMG('wallet')]);
   assert.deepEqual(images(L.flexSettleList(stats.unpaid)), [IMG('card')]);
   assert.deepEqual(images(L.flexSettleConfirm('Eva', items, 10)), [IMG('look')]);
 });
@@ -132,4 +132,51 @@ test('parsePostback', () => {
   assert.deepEqual(plain(L.parsePostback('action=settleConfirm&name=%E7%B6%AD0&count=2&total=1099')),
     { action: 'settleConfirm', name: '維0', count: 2, total: 1099 });
   assert.deepEqual(plain(L.parsePostback('action=cancel')), { action: 'cancel' });
+});
+
+// ===== 記帳狗勾配色（與 LIFF 表單一致）=====
+const INK = '#3A2A14', BUTTER = '#F4D27E', LINE_C = '#E8DDBF';
+function allCards() {
+  const items = [L.rowFromValues([false, '支出', 'Eva', 10, '早餐', '食', '2026-12-14 19:12:00', ''], 2)];
+  return [L.flexRecordLauncher('x'), L.flexStats(stats), L.flexSettleList(stats.unpaid), L.flexSettleConfirm('Eva', items, 10), L.flexMenu('x')];
+}
+function nodes(msg, pred) {
+  const out = [];
+  (function walk(n) {
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (n && typeof n === 'object') { if (pred(n)) out.push(n); Object.values(n).forEach(walk); }
+  })(plain(msg));
+  return out;
+}
+
+test('配色：卡片不再使用舊的綠色與灰色', () => {
+  for (const m of allCards()) {
+    const s = JSON.stringify(m);
+    for (const c of ['#1F7A5C', '#333333', '#888888']) assert.ok(!s.includes(c), c + ' in ' + m.altText);
+  }
+});
+
+test('配色：文字預設是墨咖啡色', () => {
+  for (const m of allCards()) for (const n of nodes(m, n => n.type === 'text')) assert.ok(n.color, m.altText + ':' + n.text);
+  assert.equal(nodes(L.flexRecordLauncher('x'), n => n.type === 'text' && n.text === '點下方按鈕開啟記帳表單')[0].color, INK);
+});
+
+test('按鈕：主按鈕是狗勾黃底＋墨色描邊，取消是白底淡框', () => {
+  const items = [L.rowFromValues([false, '支出', 'Eva', 10, '早餐', '食', '2026-12-14 19:12:00', ''], 2)];
+  const btn = (m, label) => nodes(m, n => n.type === 'box' && n.action && n.action.label === label)[0];
+  const ok = btn(L.flexSettleConfirm('Eva', items, 10), '確定');
+  assert.equal(ok.backgroundColor, BUTTER); assert.equal(ok.borderColor, INK);
+  const cancel = btn(L.flexSettleConfirm('Eva', items, 10), '取消');
+  assert.equal(cancel.backgroundColor, '#FFFFFF'); assert.equal(cancel.borderColor, LINE_C);
+  const open = btn(L.flexRecordLauncher('x'), '開啟記帳表單');
+  assert.equal(open.backgroundColor, BUTTER);
+  assert.ok(JSON.stringify(open).includes('"text":"開啟記帳表單"'));
+  for (const m of allCards()) assert.equal(nodes(m, n => n.type === 'button').length, 0, m.altText);
+});
+
+test('統計：錢包餘額放在奶油色錢包卡', () => {
+  const box = nodes(L.flexStats(stats), n => n.type === 'box' && n.backgroundColor === '#FFF3D1' && n.borderColor === INK)[0];
+  assert.ok(box, 'wallet box');
+  const s = JSON.stringify(box);
+  assert.ok(s.includes('錢包餘額') && s.includes('$8,079') && s.includes(IMG('wallet')));
 });
