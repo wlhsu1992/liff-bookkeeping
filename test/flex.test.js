@@ -68,10 +68,14 @@ test('flexSettleConfirm 明細最多 10 筆', () => {
   assert.ok(!JSON.stringify(L.flexSettleConfirm('Eva', items.slice(0, 3), 30)).includes('…等共'));
 });
 
-test('flexMenu：三個按鈕各送出一個指令', () => {
-  const m = plain(L.flexMenu());
+// 記帳直接開 LIFF；統計、結帳送出指令文字
+const MENU_ACTIONS = [['uri', 'https://liff.line.me/LIFF1'], ['message', '統計'], ['message', '結帳']];
+const actionKey = (a) => [a.type, a.type === 'uri' ? a.uri : a.text];
+
+test('flexMenu：記帳直接開表單，統計／結帳送出指令', () => {
+  const m = plain(L.flexMenu('LIFF1'));
   assert.equal(m.type, 'flex');
-  assert.deepEqual(actions(m).map(a => [a.type, a.text]), [['message', '記帳'], ['message', '統計'], ['message', '結帳']]);
+  assert.deepEqual(actions(m).map(actionKey), MENU_ACTIONS);
 });
 
 // 找出訊息內所有圖片網址
@@ -89,7 +93,7 @@ function images(msg) {
 const IMG = (name) => 'https://wlhsu1992.github.io/liff-bookkeeping/img/' + name + '.png';
 
 test('flexMenu：標題與三個選項都有狗勾圖示', () => {
-  assert.deepEqual(images(L.flexMenu()), [IMG('logo'), IMG('wave'), IMG('think'), IMG('card')]);
+  assert.deepEqual(images(L.flexMenu('LIFF1')), [IMG('logo'), IMG('wave'), IMG('think'), IMG('card')]);
 });
 
 test('各卡片標題都有狗勾圖示', () => {
@@ -102,10 +106,10 @@ test('各卡片標題都有狗勾圖示', () => {
 
 test('withQuickReply：只在最後一則加上快捷按鈕，不改原訊息', () => {
   const a = { type: 'text', text: 'a' }, b = { type: 'text', text: 'b' };
-  const out = plain(L.withQuickReply([a, b]));
+  const out = plain(L.withQuickReply([a, b], 'LIFF1'));
   assert.equal(out[0].quickReply, undefined);
-  assert.deepEqual(out[1].quickReply.items.map(i => [i.type, i.action.type, i.action.text]),
-    [['action', 'message', '記帳'], ['action', 'message', '統計'], ['action', 'message', '結帳']]);
+  assert.ok(out[1].quickReply.items.every(i => i.type === 'action'));
+  assert.deepEqual(out[1].quickReply.items.map(i => actionKey(i.action)), MENU_ACTIONS);
   for (const i of out[1].quickReply.items) assert.ok([...i.action.label].length <= 20);
   assert.equal(b.quickReply, undefined);
 });

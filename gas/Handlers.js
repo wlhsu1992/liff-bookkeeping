@@ -49,7 +49,7 @@ function handleEvent(event, deps) {
 
   // 白名單內的每則回覆都附上快捷按鈕
   var d = Object.assign({}, deps, {
-    reply: function (token, messages) { return deps.reply(token, withQuickReply(messages)); }
+    reply: function (token, messages) { return deps.reply(token, withQuickReply(messages, config.liffId)); }
   });
   if (isText) return handleCommand_(command, parsed.mentionedSelf, event, d);
   if (event.type === 'postback') return handlePostback_(parsePostback(event.postback && event.postback.data), event, d);
@@ -58,7 +58,7 @@ function handleEvent(event, deps) {
 function handleCommand_(command, mentionedSelf, event, deps) {
   var names = userNames_(deps.config);
   if (COMMANDS.indexOf(command) < 0) {
-    if (mentionedSelf) deps.reply(event.replyToken, [flexMenu()]);
+    if (mentionedSelf) deps.reply(event.replyToken, [flexMenu(deps.config.liffId)]);
     return;
   }
   if (command === '記帳') {

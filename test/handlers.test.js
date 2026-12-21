@@ -51,15 +51,18 @@ const mentionEvent = (text, mentionees, userId = 'U_EVA') => ({
   ...textEvent(text, userId), message: { type: 'text', text, mention: { mentionees } },
 });
 const atBot = (text) => mentionEvent(text, [{ index: 0, length: 6, type: 'user', isSelf: true }]);
-const QUICK_TEXTS = ['記帳', '統計', '結帳'];
-const quickTexts = (q) => q && q.items.map(i => i.action.text);
+// 記帳直接開 LIFF（deps.config.liffId = LIFF1）；統計、結帳送出指令文字
+const QUICK_ACTIONS = ['uri:https://liff.line.me/LIFF1', 'message:統計', 'message:結帳'];
+const actionKey = (a) => a.type + ':' + (a.type === 'uri' ? a.uri : a.text);
+const quickActions = (q) => q && q.items.map(i => actionKey(i.action));
 
-test('@bot：回覆選單卡片，三個按鈕送出記帳／統計／結帳', () => {
+test('@bot：回覆選單卡片，記帳直接開表單、統計／結帳送出指令', () => {
   const { deps, calls } = fakeDeps();
   L.handleEvent(atBot('@記帳狗勾 '), deps);
   assert.equal(calls.reply.length, 1);
   const s = replyText(calls);
-  for (const t of QUICK_TEXTS) assert.ok(s.includes('"type":"message","label":') && s.includes('"text":"' + t + '"'), t);
+  assert.ok(s.includes('"type":"uri","label":"📝 記帳","uri":"https://liff.line.me/LIFF1"'));
+  for (const t of ['統計', '結帳']) assert.ok(s.includes('"type":"message","label":') && s.includes('"text":"' + t + '"'), t);
 });
 
 test('@bot 後面接指令：直接執行該指令', () => {
@@ -91,7 +94,7 @@ test('白名單內的回覆：最後一則訊息附快捷按鈕', () => {
   assert.equal(calls.quick.length, 5);
   for (const q of calls.quick) {
     assert.deepEqual(q.slice(0, -1).filter(Boolean), [], '只有最後一則附');
-    assert.deepEqual(quickTexts(q[q.length - 1]), QUICK_TEXTS);
+    assert.deepEqual(quickActions(q[q.length - 1]), QUICK_ACTIONS);
   }
 });
 

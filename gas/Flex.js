@@ -58,18 +58,24 @@ function flexRecordLauncher(liffId) {
   ], 'wave'));
 }
 
-// 選單：按鈕等同在群組送出指令文字，讓人不用記指令
+// 選單：記帳直接開 LIFF 表單；統計、結帳等同在群組送出指令文字
 var MENU_ITEMS = [
-  { label: '📝 記帳', text: '記帳', icon: 'wave', hint: '開表單記一筆' },
+  { label: '📝 記帳', text: '記帳', icon: 'wave', hint: '開表單記一筆', liff: true },
   { label: '📊 統計', text: '統計', icon: 'think', hint: '本月花費與未轉金額' },
   { label: '💰 結帳', text: '結帳', icon: 'card', hint: '結清墊付的款項' }
 ];
 
-function flexMenuItem_(m) {
+function menuAction_(m, liffId) {
+  return m.liff
+    ? { type: 'uri', label: m.label, uri: 'https://liff.line.me/' + liffId }
+    : { type: 'message', label: m.label, text: m.text };
+}
+
+function flexMenuItem_(m, liffId) {
   return {
     type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', paddingAll: '8px',
     cornerRadius: '12px', borderWidth: '1px', borderColor: '#E8DDBF', backgroundColor: '#FFFFFF',
-    action: { type: 'message', label: m.label, text: m.text },
+    action: menuAction_(m, liffId),
     contents: [
       flexImg_(m.icon, '48px'),
       { type: 'box', layout: 'vertical', contents: [
@@ -80,15 +86,15 @@ function flexMenuItem_(m) {
   };
 }
 
-function flexMenu() {
-  var body = [flexText_('要做什麼呢？汪！')].concat(MENU_ITEMS.map(flexMenuItem_));
+function flexMenu(liffId) {
+  var body = [flexText_('要做什麼呢？汪！')].concat(MENU_ITEMS.map(function (m) { return flexMenuItem_(m, liffId); }));
   return flexMessage_('記帳狗勾選單', flexBubble_('記帳狗勾', body, null, 'logo'));
 }
 
 // 回傳新陣列，最後一則訊息附上快捷按鈕（不修改傳入的訊息）
-function withQuickReply(messages) {
+function withQuickReply(messages, liffId) {
   var quick = { items: MENU_ITEMS.map(function (m) {
-    return { type: 'action', action: { type: 'message', label: m.label, text: m.text } };
+    return { type: 'action', action: menuAction_(m, liffId) };
   }) };
   return messages.map(function (m, i) {
     if (i !== messages.length - 1) return m;
