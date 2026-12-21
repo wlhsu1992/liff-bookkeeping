@@ -183,6 +183,31 @@
 
 <script id="liffSdk" async src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
+  // ===== 自動更新 =====
+  // GitHub Pages 允許瀏覽器快取頁面 10 分鐘，LINE 會一直用舊版。開啟時在背景抓一次最新版比對，
+  // 不同就更新快取並重新載入；使用者已開始填寫就不打斷（下次開啟就是新版）。
+  // 必須在任何程式改動畫面之前先記下這一頁的樣子。
+  const pageSig = (doc) => [...doc.querySelectorAll('style, script')].map((n) => n.src || n.textContent).join('\n')
+    + doc.querySelector('main').innerHTML;
+  const PAGE_SIG = pageSig(document);
+  let userTouched = false;
+  for (const ev of ['input', 'change', 'click']) document.addEventListener(ev, (e) => { if (e.isTrusted) userTouched = true; }, true);
+
+  async function checkUpdate() {
+    try {
+      const url = location.origin + location.pathname; // LINE 每次都從這個網址開啟，快取也以它為準
+      const res = await fetch(url, { cache: 'reload' }); // 從伺服器重抓並順便更新瀏覽器快取
+      if (!res.ok) return;
+      const fresh = pageSig(new DOMParser().parseFromString(await res.text(), 'text/html'));
+      if (fresh === PAGE_SIG) return;
+      const mark = String(fresh.length) + ':' + [...fresh].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
+      // 同一個新版只重載一次，避免快取不聽話時無限重載；登入轉址中（帶 code）或已在填寫時不打斷
+      if (userTouched || sessionStorage.getItem('reloadedFor') === mark || /[?&]code=/.test(location.search)) return;
+      sessionStorage.setItem('reloadedFor', mark);
+      location.replace(url);
+    } catch (e) { /* 離線或無法比對時就沿用目前版本 */ }
+  }
+
   // ===== 部署時填入 =====
   const LIFF_ID = '2013300917-UWPcdxNC';
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbwKTlfGL-WHLq4gLe8EwmlZYz49yRtZPtm8GK9GxrZgmoHX6LgZuysxPwsSGb5shFnP/exec';
@@ -383,6 +408,7 @@
   $('closeBtn').addEventListener('click', () => liff.closeWindow());
 
   init();
+  checkUpdate();
 </script>
 </body>
 </html>
