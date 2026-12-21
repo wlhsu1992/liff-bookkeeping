@@ -37,6 +37,8 @@
     cursor: pointer; user-select: none; transition: transform .08s, box-shadow .08s; }
   .seg label img { width: 26px; height: 26px; object-fit: contain; }
   .seg label { white-space: nowrap; }
+  /* 誰先付的 Eva、維0 狗勾是全身圖，比其他圖示稍大才看得清楚 */
+  #payerSeg img[src$="eva.png"], #payerSeg img[src$="wei.png"] { width: 30px; height: 30px; }
   @media (max-width: 340px) { .seg label { gap: 3px; padding-left: 4px; padding-right: 4px; } .seg label img { width: 22px; height: 22px; } }
   .seg input:checked + label { background: var(--butter); border-color: var(--ink); color: var(--ink); font-weight: 700;
     box-shadow: 2px 2px 0 var(--ink); transform: translate(-1px, -1px); }
@@ -213,7 +215,7 @@
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbwKTlfGL-WHLq4gLe8EwmlZYz49yRtZPtm8GK9GxrZgmoHX6LgZuysxPwsSGb5shFnP/exec';
 
   const CATEGORIES = ['食', '住', '行', '樂', '其他'];
-  const ICONS = { 食: 'eat', 住: 'sleep', 行: 'run', 樂: 'fun', 其他: 'other', 錢包: 'wallet' };
+  const ICONS = { 食: 'eat', 住: 'sleep', 行: 'run', 樂: 'fun', 其他: 'other', 錢包: 'wallet', Eva: 'eva', 維0: 'wei' };
   // 首次開啟、尚未取得伺服器設定前先用這組；之後以伺服器回傳（並快取）的為準
   const DEFAULT_PAYERS = ['錢包', 'Eva', '維0'];
   const CACHE_KEY = 'whoami:v1';
