@@ -21,12 +21,21 @@ function flexSep_() {
   return { type: 'separator', margin: 'md' };
 }
 
-function flexBubble_(title, bodyContents, footerButtons) {
+// 狗勾圖放在 GitHub Pages（Flex 圖片必須是 HTTPS 網址）
+var IMG_BASE = 'https://wlhsu1992.github.io/liff-bookkeeping/img/';
+var FLEX_CREAM = '#FFF3D1';
+var FLEX_BROWN = '#5A4520';
+
+function flexImg_(name, size) {
+  return { type: 'image', url: IMG_BASE + name + '.png', size: size || '40px', aspectMode: 'fit', aspectRatio: '1:1', flex: 0 };
+}
+
+function flexBubble_(title, bodyContents, footerButtons, icon) {
+  var titleText = flexText_(title, { color: FLEX_BROWN, weight: 'bold', size: 'md', gravity: 'center' });
   var bubble = {
     type: 'bubble',
-    header: { type: 'box', layout: 'vertical', backgroundColor: FLEX_GREEN, contents: [
-      flexText_(title, { color: '#FFFFFF', weight: 'bold', size: 'md' })
-    ] },
+    header: { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', backgroundColor: FLEX_CREAM,
+      contents: icon ? [flexImg_(icon), titleText] : [titleText] },
     body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: bodyContents }
   };
   if (footerButtons && footerButtons.length) {
@@ -46,19 +55,34 @@ function flexMessage_(altText, bubble) {
 function flexRecordLauncher(liffId) {
   return flexMessage_('記帳', flexBubble_('記帳', [flexText_('點下方按鈕開啟記帳表單')], [
     flexButton_({ type: 'uri', label: '開啟記帳表單', uri: 'https://liff.line.me/' + liffId })
-  ]));
+  ], 'wave'));
 }
 
 // 選單：按鈕等同在群組送出指令文字，讓人不用記指令
 var MENU_ITEMS = [
-  { label: '📝 記帳', text: '記帳' },
-  { label: '📊 統計', text: '統計' },
-  { label: '💰 結帳', text: '結帳' }
+  { label: '📝 記帳', text: '記帳', icon: 'wave', hint: '開表單記一筆' },
+  { label: '📊 統計', text: '統計', icon: 'think', hint: '本月花費與未轉金額' },
+  { label: '💰 結帳', text: '結帳', icon: 'card', hint: '結清墊付的款項' }
 ];
 
+function flexMenuItem_(m) {
+  return {
+    type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', paddingAll: '8px',
+    cornerRadius: '12px', borderWidth: '1px', borderColor: '#E8DDBF', backgroundColor: '#FFFFFF',
+    action: { type: 'message', label: m.label, text: m.text },
+    contents: [
+      flexImg_(m.icon, '48px'),
+      { type: 'box', layout: 'vertical', contents: [
+        flexText_(m.label, { weight: 'bold', size: 'md', color: FLEX_BROWN }),
+        flexText_(m.hint, { size: 'xs', color: '#8A7A5C' })
+      ] }
+    ]
+  };
+}
+
 function flexMenu() {
-  return flexMessage_('記帳狗勾選單', flexBubble_('記帳狗勾', [flexText_('要做什麼呢？')],
-    MENU_ITEMS.map(function (m) { return flexButton_({ type: 'message', label: m.label, text: m.text }); })));
+  var body = [flexText_('要做什麼呢？汪！')].concat(MENU_ITEMS.map(flexMenuItem_));
+  return flexMessage_('記帳狗勾選單', flexBubble_('記帳狗勾', body, null, 'logo'));
 }
 
 // 回傳新陣列，最後一則訊息附上快捷按鈕（不修改傳入的訊息）
@@ -90,7 +114,7 @@ function flexStats(stats) {
   });
   body.push(flexSep_(), flexRow_('錢包餘額', formatMoney(stats.balance), { weight: 'bold' }));
   var title = '📊 ' + stats.month + ' 統計';
-  return flexMessage_(title, flexBubble_(title, body));
+  return flexMessage_(title, flexBubble_(title, body, null, 'think'));
 }
 
 function flexSettleList(unpaid) {
@@ -100,7 +124,7 @@ function flexSettleList(unpaid) {
   var buttons = unpaid.filter(function (u) { return u.count > 0; }).map(function (u) {
     return flexButton_({ type: 'postback', label: '結清 ' + u.name, data: 'action=settle&name=' + encodeURIComponent(u.name) });
   });
-  return flexMessage_('結帳', flexBubble_('結帳', body, buttons));
+  return flexMessage_('結帳', flexBubble_('結帳', body, buttons, 'card'));
 }
 
 function flexSettleConfirm(name, items, total) {
@@ -114,7 +138,7 @@ function flexSettleConfirm(name, items, total) {
     flexButton_({ type: 'postback', label: '確定',
       data: 'action=settleConfirm&name=' + encodeURIComponent(name) + '&count=' + items.length + '&total=' + total }),
     flexButton_({ type: 'postback', label: '取消', data: 'action=cancel' }, 'secondary')
-  ]));
+  ], 'look'));
 }
 
 function parsePostback(data) {

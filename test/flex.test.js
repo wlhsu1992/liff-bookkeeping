@@ -74,6 +74,32 @@ test('flexMenu：三個按鈕各送出一個指令', () => {
   assert.deepEqual(actions(m).map(a => [a.type, a.text]), [['message', '記帳'], ['message', '統計'], ['message', '結帳']]);
 });
 
+// 找出訊息內所有圖片網址
+function images(msg) {
+  const out = [];
+  (function walk(n) {
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (n && typeof n === 'object') {
+      if (n.type === 'image') out.push(n.url);
+      Object.values(n).forEach(walk);
+    }
+  })(plain(msg));
+  return out;
+}
+const IMG = (name) => 'https://wlhsu1992.github.io/liff-bookkeeping/img/' + name + '.png';
+
+test('flexMenu：標題與三個選項都有狗勾圖示', () => {
+  assert.deepEqual(images(L.flexMenu()), [IMG('logo'), IMG('wave'), IMG('think'), IMG('card')]);
+});
+
+test('各卡片標題都有狗勾圖示', () => {
+  const items = [L.rowFromValues([false, '支出', 'Eva', 10, '早餐', '食', '2026-12-14 19:12:00', ''], 2)];
+  assert.deepEqual(images(L.flexRecordLauncher('x')), [IMG('wave')]);
+  assert.deepEqual(images(L.flexStats(stats)), [IMG('think')]);
+  assert.deepEqual(images(L.flexSettleList(stats.unpaid)), [IMG('card')]);
+  assert.deepEqual(images(L.flexSettleConfirm('Eva', items, 10)), [IMG('look')]);
+});
+
 test('withQuickReply：只在最後一則加上快捷按鈕，不改原訊息', () => {
   const a = { type: 'text', text: 'a' }, b = { type: 'text', text: 'b' };
   const out = plain(L.withQuickReply([a, b]));
