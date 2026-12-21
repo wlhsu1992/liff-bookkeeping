@@ -47,15 +47,30 @@
   .done .check { font-size: 44px; }
   .done .balance { font-size: 28px; font-weight: 700; color: var(--green); margin-top: 4px; }
   .center { text-align: center; color: var(--muted); padding: 48px 0; }
+  /* 狗勾 */
+  .head { display: flex; align-items: center; gap: 10px; }
+  .head img { width: 52px; height: auto; }
+  .head h1 { margin: 0; }
+  .dog { display: block; margin: 0 auto 8px; height: auto; }
+  .bubble { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bubble img { width: 56px; height: auto; flex: none; }
+  .bubble span { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; }
+  .banner { display: flex; align-items: center; gap: 10px; }
+  .banner img { width: 44px; height: auto; flex: none; }
+  .bob { animation: bob .6s ease-in-out infinite alternate; }
+  @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+  @media (prefers-reduced-motion: reduce) { .bob { animation: none; } }
+  .wallet-label { display: inline-flex; align-items: center; gap: 6px; }
+  .wallet-label img { width: 28px; height: auto; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <h1>小家基金記帳</h1>
-  <div id="banner" class="banner error" hidden></div>
+  <div class="head"><img src="img/logo.png" alt=""><h1>小家基金記帳</h1></div>
+  <div id="banner" class="banner error" hidden><img src="img/cry.png" alt=""><span id="bannerText"></span></div>
 
-  <section id="loading" class="center">載入中…</section>
+  <section id="loading" class="center"><img class="dog bob" src="img/run.png" alt="" width="72">載入中…</section>
 
   <!-- 表單 -->
   <section id="formView" hidden>
@@ -101,6 +116,7 @@
 
   <!-- 確認 -->
   <section id="confirmView" hidden>
+    <div class="bubble"><img id="confirmDog" src="img/look.png" alt=""><span id="confirmSay">幫你看一下，這樣對嗎？</span></div>
     <div class="card"><dl id="summary"></dl></div>
     <div class="actions">
       <button class="secondary" id="backBtn" type="button">返回修改</button>
@@ -110,11 +126,11 @@
 
   <!-- 完成 -->
   <section id="doneView" hidden>
-    <div id="sendWarn" class="banner warn" hidden>已寫入，但未能發送群組訊息</div>
+    <div id="sendWarn" class="banner warn" hidden><img src="img/oops.png" alt=""><span>已寫入，但未能發送群組訊息</span></div>
     <div class="card done">
-      <div class="check">✅</div>
-      <div>已記帳</div>
-      <div style="margin-top:16px;color:var(--muted)">錢包目前餘額</div>
+      <img class="dog" src="img/yay.png" alt="" width="96">
+      <div>已記帳！</div>
+      <div style="margin-top:16px;color:var(--muted)"><span class="wallet-label"><img src="img/wallet.png" alt="">錢包目前餘額</span></div>
       <div class="balance" id="balance"></div>
     </div>
     <div class="actions">
@@ -142,7 +158,12 @@
     for (const v of ['loading', 'formView', 'confirmView', 'doneView']) $(v).hidden = v !== view;
     window.scrollTo(0, 0);
   }
-  function banner(msg) { $('banner').textContent = msg || ''; $('banner').hidden = !msg; }
+  function banner(msg) { $('bannerText').textContent = msg || ''; $('banner').hidden = !msg; }
+  function confirmDog(busy) {
+    $('confirmDog').src = busy ? 'img/run.png' : 'img/look.png';
+    $('confirmDog').classList.toggle('bob', busy);
+    $('confirmSay').textContent = busy ? '衝去記帳中…' : '幫你看一下，這樣對嗎？';
+  }
   function money(n) { return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
   function todayTaipei() {
     const t = new Date(Date.now() + 8 * 3600e3);
@@ -206,6 +227,7 @@
     banner('');
     $('submitBtn').disabled = $('backBtn').disabled = true;
     $('submitBtn').textContent = '送出中…';
+    confirmDog(true);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
@@ -233,6 +255,7 @@
       clearTimeout(timer);
       $('submitBtn').disabled = $('backBtn').disabled = false;
       $('submitBtn').textContent = '確定送出';
+      confirmDog(false);
     }
   }
 
