@@ -26,6 +26,9 @@
   .seg input:focus-visible + label { outline: 2px solid var(--green); outline-offset: 2px; }
   input.text { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
   input.text:focus { outline: 2px solid var(--green); border-color: transparent; }
+  /* iOS（LINE 內建瀏覽器）的日期欄位有原生最小寬度，會撐出卡片；取消原生外觀並讓它可縮小 */
+  input[type="date"].text { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 44px; color: var(--ink); }
+  input[type="date"].text::-webkit-date-and-time-value { text-align: left; }
   .amount-wrap { position: relative; }
   .amount-wrap span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
   .amount-wrap input { padding-left: 28px; font-size: 20px; font-weight: 600; }
