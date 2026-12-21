@@ -21,25 +21,46 @@ function handleWebhook(body, deps) {
   });
 }
 
+// 拿掉訊息裡的 @ 標記後的文字；並回報是否 @ 到 bot 自己
+function parseMention_(message) {
+  var text = String(message.text);
+  var mentionees = (message.mention && message.mention.mentionees) || [];
+  var self = mentionees.some(function (m) { return m.isSelf === true; });
+  mentionees.slice().sort(function (a, b) { return b.index - a.index; }).forEach(function (m) {
+    text = text.slice(0, m.index) + text.slice(m.index + m.length);
+  });
+  return { text: text.trim(), mentionedSelf: self };
+}
+
 function handleEvent(event, deps) {
   var config = deps.config;
   var userId = event.source && event.source.userId;
   var isText = event.type === 'message' && event.message && event.message.type === 'text';
-  var command = isText ? String(event.message.text).trim() : null;
+  var parsed = isText ? parseMention_(event.message) : { text: null, mentionedSelf: false };
+  var command = parsed.text;
+  var calledBot = COMMANDS.indexOf(command) >= 0 || parsed.mentionedSelf;
   var users = config.allowedUsers || {};
 
   if (Object.keys(users).length === 0) {
-    if (COMMANDS.indexOf(command) >= 0 && userId) deps.reply(event.replyToken, [textMsg_('你的 userId：' + userId)]);
+    if (calledBot && userId) deps.reply(event.replyToken, [textMsg_('你的 userId：' + userId)]);
     return;
   }
   if (!userId || !users[userId]) return;
 
-  if (isText) return handleCommand_(command, event, deps);
-  if (event.type === 'postback') return handlePostback_(parsePostback(event.postback && event.postback.data), event, deps);
+  // 白名單內的每則回覆都附上快捷按鈕
+  var d = Object.assign({}, deps, {
+    reply: function (token, messages) { return deps.reply(token, withQuickReply(messages)); }
+  });
+  if (isText) return handleCommand_(command, parsed.mentionedSelf, event, d);
+  if (event.type === 'postback') return handlePostback_(parsePostback(event.postback && event.postback.data), event, d);
 }
 
-function handleCommand_(command, event, deps) {
+function handleCommand_(command, mentionedSelf, event, deps) {
   var names = userNames_(deps.config);
+  if (COMMANDS.indexOf(command) < 0) {
+    if (mentionedSelf) deps.reply(event.replyToken, [flexMenu()]);
+    return;
+  }
   if (command === '記帳') {
     deps.reply(event.replyToken, [flexRecordLauncher(deps.config.liffId)]);
   } else if (command === '統計') {

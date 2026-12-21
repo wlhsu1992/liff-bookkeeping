@@ -49,6 +49,32 @@ function flexRecordLauncher(liffId) {
   ]));
 }
 
+// 選單：按鈕等同在群組送出指令文字，讓人不用記指令
+var MENU_ITEMS = [
+  { label: '📝 記帳', text: '記帳' },
+  { label: '📊 統計', text: '統計' },
+  { label: '💰 結帳', text: '結帳' }
+];
+
+function flexMenu() {
+  return flexMessage_('記帳狗勾選單', flexBubble_('記帳狗勾', [flexText_('要做什麼呢？')],
+    MENU_ITEMS.map(function (m) { return flexButton_({ type: 'message', label: m.label, text: m.text }); })));
+}
+
+// 回傳新陣列，最後一則訊息附上快捷按鈕（不修改傳入的訊息）
+function withQuickReply(messages) {
+  var quick = { items: MENU_ITEMS.map(function (m) {
+    return { type: 'action', action: { type: 'message', label: m.label, text: m.text } };
+  }) };
+  return messages.map(function (m, i) {
+    if (i !== messages.length - 1) return m;
+    var copy = {};
+    for (var k in m) copy[k] = m[k];
+    copy.quickReply = quick;
+    return copy;
+  });
+}
+
 function formatPct_(p) {
   return p.toFixed(1) + '%';
 }
@@ -105,5 +131,5 @@ function parsePostback(data) {
 
 if (typeof module !== 'undefined') {
   module.exports = { flexRecordLauncher: flexRecordLauncher, flexStats: flexStats, flexSettleList: flexSettleList,
-    flexSettleConfirm: flexSettleConfirm, parsePostback: parsePostback };
+    flexSettleConfirm: flexSettleConfirm, parsePostback: parsePostback, flexMenu: flexMenu, withQuickReply: withQuickReply };
 }

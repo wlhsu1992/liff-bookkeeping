@@ -15,7 +15,7 @@ function makeRows(extra = []) {
 }
 
 function fakeDeps({ allowedUsers = USERS, rows = makeRows(), replyOk = true, markThrows = false, verify = 'U_EVA' } = {}) {
-  const calls = { reply: [], push: [], mark: [], write: [] };
+  const calls = { reply: [], push: [], mark: [], write: [], quick: [] };
   const deps = {
     config: { liffId: 'LIFF1', allowedUsers, dateMode: 'date' },
     now: () => new Date('2026-12-20T04:05:06Z'),
@@ -23,7 +23,14 @@ function fakeDeps({ allowedUsers = USERS, rows = makeRows(), replyOk = true, mar
     writeRecord: (record, at) => { calls.write.push({ record, at }); rows = rows.concat([L.rowFromValues(
       [false, record.type, record.payer, record.amount, record.item, record.category, at, ''], 99)]); return 99; },
     markSettled: (rowNumbers, at) => { if (markThrows) throw new Error('locked'); calls.mark.push({ rowNumbers, at }); },
-    reply: (token, messages) => { calls.reply.push({ token, messages: JSON.parse(JSON.stringify(messages)) }); return replyOk; },
+    // 快捷按鈕另外記在 calls.quick，messages 只留訊息本體，方便比對內容
+    reply: (token, messages) => {
+      const msgs = JSON.parse(JSON.stringify(messages));
+      calls.quick.push(msgs.map(m => m.quickReply || null));
+      msgs.forEach(m => delete m.quickReply);
+      calls.reply.push({ token, messages: msgs });
+      return replyOk;
+    },
     push: (to, messages) => { calls.push.push({ to, messages: JSON.parse(JSON.stringify(messages)) }); },
     verifyIdToken: () => verify,
     withLock: (fn) => fn(),
@@ -39,6 +46,60 @@ const postbackEvent = (data, userId = 'U_EVA') => ({
   type: 'postback', replyToken: 'RT', source: { type: 'group', groupId: 'G1', userId }, postback: { data },
 });
 const replyText = (c) => JSON.stringify(c.reply.map(r => r.messages));
+// @ 了 bot（isSelf）或其他人；text 內 mention 的位置以 index/length 標示
+const mentionEvent = (text, mentionees, userId = 'U_EVA') => ({
+  ...textEvent(text, userId), message: { type: 'text', text, mention: { mentionees } },
+});
+const atBot = (text) => mentionEvent(text, [{ index: 0, length: 6, type: 'user', isSelf: true }]);
+const QUICK_TEXTS = ['記帳', '統計', '結帳'];
+const quickTexts = (q) => q && q.items.map(i => i.action.text);
+
+test('@bot：回覆選單卡片，三個按鈕送出記帳／統計／結帳', () => {
+  const { deps, calls } = fakeDeps();
+  L.handleEvent(atBot('@記帳狗勾 '), deps);
+  assert.equal(calls.reply.length, 1);
+  const s = replyText(calls);
+  for (const t of QUICK_TEXTS) assert.ok(s.includes('"type":"message","label":') && s.includes('"text":"' + t + '"'), t);
+});
+
+test('@bot 後面接指令：直接執行該指令', () => {
+  const { deps, calls } = fakeDeps();
+  L.handleEvent(atBot('@記帳狗勾 統計'), deps);
+  assert.ok(replyText(calls).includes('📊 2026-12 統計'));
+});
+
+test('@ 其他人、非白名單 @bot：不回應', () => {
+  const { deps, calls } = fakeDeps();
+  L.handleEvent(mentionEvent('@Eva 吃飯了', [{ index: 0, length: 4, type: 'user', userId: 'U_EVA' }]), deps);
+  L.handleEvent({ ...atBot('@記帳狗勾'), source: { type: 'group', groupId: 'G1', userId: 'U_STRANGER' } }, deps);
+  assert.equal(calls.reply.length, 0);
+});
+
+test('白名單為空時 @bot 也回覆 userId', () => {
+  const { deps, calls } = fakeDeps({ allowedUsers: {} });
+  L.handleEvent({ ...atBot('@記帳狗勾'), source: { type: 'group', groupId: 'G1', userId: 'U123' } }, deps);
+  assert.deepEqual(calls.reply[0].messages, [{ type: 'text', text: '你的 userId：U123' }]);
+});
+
+test('白名單內的回覆：最後一則訊息附快捷按鈕', () => {
+  const { deps, calls } = fakeDeps({ rows: unpaidRows() });
+  L.handleEvent(textEvent('記帳'), deps);
+  L.handleEvent(textEvent('統計'), deps);
+  L.handleEvent(textEvent('結帳'), deps);
+  L.handleEvent(postbackEvent('action=cancel'), deps);
+  L.handleEvent(postbackEvent('action=settleConfirm&name=%E7%B6%AD0&count=1&total=100'), deps); // 兩則訊息
+  assert.equal(calls.quick.length, 5);
+  for (const q of calls.quick) {
+    assert.deepEqual(q.slice(0, -1).filter(Boolean), [], '只有最後一則附');
+    assert.deepEqual(quickTexts(q[q.length - 1]), QUICK_TEXTS);
+  }
+});
+
+test('白名單為空時回覆 userId 不附快捷按鈕', () => {
+  const { deps, calls } = fakeDeps({ allowedUsers: {} });
+  L.handleEvent(textEvent('記帳', 'U123'), deps);
+  assert.deepEqual(calls.quick, [[null]]);
+});
 
 test('記帳：白名單內回覆 LIFF 卡片', () => {
   const { deps, calls } = fakeDeps();
