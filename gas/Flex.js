@@ -92,9 +92,12 @@ function flexMenu(liffId) {
 }
 
 // 回傳新陣列，最後一則訊息附上快捷按鈕（不修改傳入的訊息）
+// 快捷按鈕：左邊放記帳狗勾圖示，所以文字去掉 emoji（只保留空白後的字）
 function withQuickReply(messages, liffId) {
   var quick = { items: MENU_ITEMS.map(function (m) {
-    return { type: 'action', action: menuAction_(m, liffId) };
+    var action = menuAction_(m, liffId);
+    action.label = m.label.split(' ').pop();
+    return { type: 'action', imageUrl: IMG_BASE + m.icon + '.png', action: action };
   }) };
   return messages.map(function (m, i) {
     if (i !== messages.length - 1) return m;

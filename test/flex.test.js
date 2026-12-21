@@ -116,6 +116,18 @@ test('withQuickReply：只在最後一則加上快捷按鈕，不改原訊息', 
   assert.equal(b.quickReply, undefined);
 });
 
+test('withQuickReply：快捷按鈕用記帳狗勾圖示，文字不再帶 emoji', () => {
+  const out = plain(L.withQuickReply([{ type: 'text', text: 'a' }], 'LIFF1'));
+  const items = out[0].quickReply.items;
+  assert.deepEqual(items.map(i => i.imageUrl), ['wave', 'think', 'card'].map(IMG));
+  assert.deepEqual(items.map(i => i.action.label), ['記帳', '統計', '結帳']);
+});
+
+test('flexMenu：選單卡片的按鈕文字仍保留 emoji', () => {
+  const s = JSON.stringify(L.flexMenu('LIFF1'));
+  for (const t of ['📝 記帳', '📊 統計', '💰 結帳']) assert.ok(s.includes(t), t);
+});
+
 test('parsePostback', () => {
   assert.deepEqual(plain(L.parsePostback('action=settleConfirm&name=%E7%B6%AD0&count=2&total=1099')),
     { action: 'settleConfirm', name: '維0', count: 2, total: 1099 });
