@@ -5,72 +5,111 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>小家基金記帳</title>
 <style>
+  /* 記帳狗勾配色：與 bot 卡片共用奶油底與咖啡字，選取與主按鈕用狗勾黃＋貼圖描邊 */
   :root {
-    --green: #1F7A5C; --green-soft: #E6F2ED; --red: #C0392B; --ink: #1D2A24;
-    --muted: #6B7A72; --line: #DCE5E0; --bg: #F6F8F7; --card: #FFFFFF;
+    --paper: #FFF8E6; --cream: #FFF3D1; --butter: #F4D27E; --butter-soft: #FCEFC6;
+    --ink: #3A2A14; --brown: #5A4520; --muted: #8A7A5C; --line: #E8DDBF; --card: #FFFFFF;
+    --red: #B8432F; --red-soft: #FBE6DF;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
+  body { margin: 0; background: var(--paper); color: var(--ink);
     font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
-  main { max-width: 480px; margin: 0 auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
-  h1 { font-size: 20px; margin: 4px 0 16px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-  .field { margin-bottom: 16px; }
+  main { max-width: 480px; margin: 0 auto; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); }
+
+  /* 頁首：和 bot 卡片標題列同一條奶油色帶 */
+  .head { display: flex; align-items: center; gap: 12px; margin: 0 -16px 16px; padding: 14px 16px 12px;
+    background: var(--cream); border-bottom: 2px solid var(--ink); }
+  .head img { width: 52px; height: auto; flex: none; }
+  .head h1 { margin: 0; font-size: 20px; line-height: 1.25; color: var(--brown); }
+  .head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+  .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 16px; }
+  .field { margin-bottom: 18px; }
   .field:last-child { margin-bottom: 0; }
-  label.title { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  label.title { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--brown); margin-bottom: 8px; }
+  label.title img { width: 26px; height: 26px; object-fit: contain; }
+
+  /* 選項：未選是淡淡的框，選取後變成狗勾黃貼圖 */
   .seg { display: flex; flex-wrap: wrap; gap: 8px; }
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .seg label { flex: 1 1 0; min-width: 48px; text-align: center; padding: 10px 6px; border: 1px solid var(--line);
-    border-radius: 10px; background: #fff; cursor: pointer; user-select: none; }
-  .seg input:checked + label { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
-  .seg input:focus-visible + label { outline: 2px solid var(--green); outline-offset: 2px; }
-  input.text { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-  input.text:focus { outline: 2px solid var(--green); border-color: transparent; }
+  .seg label { flex: 1 1 0; min-width: 48px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 6px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--brown);
+    cursor: pointer; user-select: none; transition: transform .08s, box-shadow .08s; }
+  .seg label img { width: 26px; height: 26px; object-fit: contain; }
+  .seg label { white-space: nowrap; }
+  @media (max-width: 340px) { .seg label { gap: 3px; padding-left: 4px; padding-right: 4px; } .seg label img { width: 22px; height: 22px; } }
+  .seg input:checked + label { background: var(--butter); border-color: var(--ink); color: var(--ink); font-weight: 700;
+    box-shadow: 2px 2px 0 var(--ink); transform: translate(-1px, -1px); }
+  .seg input:focus-visible + label { outline: 3px solid var(--brown); outline-offset: 2px; }
+  /* 分類：狗勾在上、字在下 */
+  .seg.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .seg.tiles label { min-width: 0; flex-direction: column; gap: 2px; padding: 8px 2px 6px; font-size: 14px; }
+  .seg.tiles label img { width: 36px; height: 36px; }
+
+  input.text { width: 100%; font: inherit; color: var(--ink); padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px; background: #fff; }
+  input.text::placeholder { color: #BDAF8E; }
+  input.text:focus { outline: none; border-color: var(--ink); box-shadow: 2px 2px 0 var(--butter); }
   /* iOS（LINE 內建瀏覽器）的日期欄位有原生最小寬度，會撐出卡片；取消原生外觀並讓它可縮小 */
-  input[type="date"].text { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 44px; color: var(--ink); }
+  input[type="date"].text { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 46px; }
   input[type="date"].text::-webkit-date-and-time-value { text-align: left; }
   .amount-wrap { position: relative; }
-  .amount-wrap span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-  .amount-wrap input { padding-left: 28px; font-size: 20px; font-weight: 600; }
-  .err { color: var(--red); font-size: 13px; min-height: 0; margin-top: 4px; }
+  .amount-wrap span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 700; }
+  .amount-wrap input { padding-left: 30px; font-size: 22px; font-weight: 700; }
+  .err { color: var(--red); font-size: 13px; margin-top: 4px; }
   .err:empty { display: none; }
   .hint { color: var(--muted); font-size: 13px; text-align: right; margin-top: 4px; }
-  .actions { display: flex; gap: 10px; margin-top: 16px; }
-  button { flex: 1; font: inherit; font-weight: 600; padding: 13px; border-radius: 12px; border: 1px solid var(--green); cursor: pointer; }
-  button.primary { background: var(--green); color: #fff; }
-  button.secondary { background: #fff; color: var(--green); }
-  button:disabled { opacity: .55; cursor: default; }
-  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; }
-  dt { color: var(--muted); }
-  dd { margin: 0; text-align: right; font-weight: 600; word-break: break-all; }
-  .banner { padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; font-size: 14px; }
-  .banner.error { background: #FBEAE8; color: var(--red); }
-  .banner.warn { background: #FFF6E0; color: #8A6100; }
-  .done { text-align: center; padding: 24px 16px; }
-  .done .check { font-size: 44px; }
-  .done .balance { font-size: 28px; font-weight: 700; color: var(--green); margin-top: 4px; }
-  .center { text-align: center; color: var(--muted); padding: 48px 0; }
-  /* 狗勾 */
-  .head { display: flex; align-items: center; gap: 10px; }
-  .head img { width: 52px; height: auto; }
-  .head h1 { margin: 0; }
-  .dog { display: block; margin: 0 auto 8px; height: auto; }
-  .bubble { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .bubble img { width: 56px; height: auto; flex: none; }
-  .bubble span { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; }
-  .banner { display: flex; align-items: center; gap: 10px; }
+
+  /* 按鈕：主按鈕是貼圖，按下去會「貼平」 */
+  .actions { display: flex; gap: 12px; margin-top: 18px; }
+  button { flex: 1; font: inherit; font-weight: 700; padding: 13px; border-radius: 16px; border: 2px solid var(--ink); color: var(--ink);
+    cursor: pointer; transition: transform .08s, box-shadow .08s; }
+  button.primary { background: var(--butter); box-shadow: 3px 3px 0 var(--ink); }
+  button.secondary { background: #fff; border-color: var(--line); color: var(--brown); }
+  button.primary:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+  button:focus-visible { outline: 3px solid var(--brown); outline-offset: 3px; }
+  button:disabled { opacity: .6; cursor: default; }
+
+  /* 確認 */
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0; }
+  dt, dd { padding: 10px 0; border-bottom: 1.5px dashed var(--line); }
+  dt:nth-last-child(2), dd:last-child { border-bottom: 0; }
+  dt { color: var(--muted); font-size: 15px; }
+  dd { margin: 0; text-align: right; font-weight: 700; word-break: break-all; }
+  .bubble { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .bubble img { width: 60px; height: auto; flex: none; }
+  .bubble span { position: relative; background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 8px 12px; font-size: 15px; font-weight: 600; }
+  .bubble span::before { content: ''; position: absolute; left: -8px; top: 50%; width: 12px; height: 12px; background: #fff;
+    border-left: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateY(-50%) rotate(45deg); }
+
+  /* 提示 */
+  .banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; margin-bottom: 14px; font-size: 14px; font-weight: 600; }
   .banner img { width: 44px; height: auto; flex: none; }
+  .banner.error { background: var(--red-soft); color: var(--red); border: 2px solid var(--red); }
+  .banner.warn { background: var(--butter-soft); color: var(--brown); border: 2px solid var(--butter); }
+
+  /* 完成 */
+  .done { text-align: center; padding: 22px 16px; }
+  .done .msg { font-size: 20px; font-weight: 700; color: var(--brown); }
+  .wallet { display: inline-flex; align-items: center; gap: 12px; margin-top: 16px; padding: 10px 18px 10px 12px;
+    background: var(--cream); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 3px 3px 0 var(--ink); text-align: left; }
+  .wallet img { width: 40px; height: auto; }
+  .wallet small { display: block; font-size: 13px; color: var(--muted); }
+  .wallet .balance { font-size: 26px; font-weight: 800; line-height: 1.2; color: var(--ink); }
+  .center { text-align: center; color: var(--muted); padding: 48px 0; }
+
+  .dog { display: block; margin: 0 auto 8px; height: auto; }
   .bob { animation: bob .6s ease-in-out infinite alternate; }
   @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
-  @media (prefers-reduced-motion: reduce) { .bob { animation: none; } }
-  .wallet-label { display: inline-flex; align-items: center; gap: 6px; }
-  .wallet-label img { width: 28px; height: auto; }
+  /* 記好時狗勾跳一下（只有這一個動畫是自動的） */
+  .pop { animation: pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+  @keyframes pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .bob, .pop { animation: none; } .seg label, button { transition: none; } }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <div class="head"><img src="img/logo.png" alt=""><h1>小家基金記帳</h1></div>
+  <header class="head"><img src="img/logo.png" alt=""><div><h1>小家基金記帳</h1><p>今天花了什麼呢？汪！</p></div></header>
   <div id="banner" class="banner error" hidden><img src="img/cry.png" alt=""><span id="bannerText"></span></div>
 
   <section id="loading" class="center" hidden><img class="dog bob" src="img/run.png" alt="" width="72">載入中…</section>
@@ -79,37 +118,37 @@
   <section id="formView">
     <form id="form" class="card" novalidate>
       <div class="field">
-        <label class="title">項目類型</label>
+        <label class="title"><img src="img/think.png" alt="">項目類型</label>
         <div class="seg" id="typeSeg">
-          <input type="radio" name="type" id="t-out" value="支出" checked><label for="t-out">支出</label>
-          <input type="radio" name="type" id="t-in" value="收入"><label for="t-in">收入</label>
+          <input type="radio" name="type" id="t-out" value="支出" checked><label for="t-out"><img src="img/card.png" alt="">支出</label>
+          <input type="radio" name="type" id="t-in" value="收入"><label for="t-in"><img src="img/income.png" alt="">收入</label>
         </div>
       </div>
       <div class="field">
-        <label class="title">誰先付</label>
+        <label class="title"><img src="img/wave.png" alt="">誰先付</label>
         <div class="seg" id="payerSeg"></div>
         <div class="err" id="e-payer"></div>
       </div>
       <div class="field">
-        <label class="title" for="amount">金額</label>
+        <label class="title" for="amount"><img src="img/wallet.png" alt="">金額</label>
         <div class="amount-wrap"><span>$</span>
           <input class="text" id="amount" name="amount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
         </div>
         <div class="err" id="e-amount"></div>
       </div>
       <div class="field">
-        <label class="title" for="item">項目</label>
+        <label class="title" for="item"><img src="img/pen.png" alt="">項目</label>
         <input class="text" id="item" name="item" autocomplete="off" placeholder="例如：午餐">
         <div class="hint" id="itemCount">0 / 10</div>
         <div class="err" id="e-item"></div>
       </div>
       <div class="field" id="categoryField">
-        <label class="title">分類</label>
-        <div class="seg" id="catSeg"></div>
+        <label class="title"><img src="img/look.png" alt="">分類</label>
+        <div class="seg tiles" id="catSeg"></div>
         <div class="err" id="e-category"></div>
       </div>
       <div class="field">
-        <label class="title" for="date">日期</label>
+        <label class="title" for="date"><img src="img/date.png" alt="">日期</label>
         <input class="text" type="date" id="date" name="date">
         <div class="err" id="e-date"></div>
       </div>
@@ -131,10 +170,9 @@
   <section id="doneView" hidden>
     <div id="sendWarn" class="banner warn" hidden><img src="img/oops.png" alt=""><span>已寫入，但未能發送群組訊息</span></div>
     <div class="card done">
-      <img class="dog" src="img/yay.png" alt="" width="96">
-      <div>已記帳！</div>
-      <div style="margin-top:16px;color:var(--muted)"><span class="wallet-label"><img src="img/wallet.png" alt="">錢包目前餘額</span></div>
-      <div class="balance" id="balance"></div>
+      <img class="dog" id="yayDog" src="img/yay.png" alt="" width="104">
+      <div class="msg">記好了！汪！</div>
+      <div class="wallet"><img src="img/wallet.png" alt=""><div><small>錢包目前餘額</small><div class="balance" id="balance"></div></div></div>
     </div>
     <div class="actions">
       <button class="secondary" id="againBtn" type="button">再記一筆</button>
@@ -150,6 +188,7 @@
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbwKTlfGL-WHLq4gLe8EwmlZYz49yRtZPtm8GK9GxrZgmoHX6LgZuysxPwsSGb5shFnP/exec';
 
   const CATEGORIES = ['食', '住', '行', '樂', '其他'];
+  const ICONS = { 食: 'eat', 住: 'sleep', 行: 'run', 樂: 'fun', 其他: 'other', 錢包: 'wallet' };
   // 首次開啟、尚未取得伺服器設定前先用這組；之後以伺服器回傳（並快取）的為準
   const DEFAULT_PAYERS = ['錢包', 'Eva', '維0'];
   const CACHE_KEY = 'whoami:v1';
@@ -182,7 +221,9 @@
     values.forEach((v, i) => {
       const id = name + '-' + i;
       const input = Object.assign(document.createElement('input'), { type: 'radio', name, id, value: v, checked: v === checked });
-      const label = Object.assign(document.createElement('label'), { htmlFor: id, textContent: v });
+      const label = Object.assign(document.createElement('label'), { htmlFor: id });
+      if (ICONS[v]) label.append(Object.assign(document.createElement('img'), { src: 'img/' + ICONS[v] + '.png', alt: '' }));
+      label.append(v);
       container.append(input, label);
     });
   }
@@ -257,6 +298,7 @@
       $('balance').textContent = money(out.balance);
       $('sendWarn').hidden = true;
       show('doneView');
+      const yay = $('yayDog'); yay.classList.remove('pop'); void yay.offsetWidth; yay.classList.add('pop');
       await sendToChat(out.confirmText);
     } catch (err) {
       banner(err.message || '送出失敗，請稍後再試');
